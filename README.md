@@ -7,6 +7,18 @@ page, whichever knows the data first. An early version: private, not published.
 inside an `<svg>` render nothing there ([tiaforge/sinter#194](https://github.com/tiaforge/sinter/pull/194)), so bars, dots
 and tooltip values are missing. Charts the build draws work with 0.24.0.
 
+## Using it in an app
+
+```js
+// vite.config.js
+sinter({ libraries: ['@tiaforge-ui/sinter-charts'] })
+```
+
+```ts
+// src/sinter.helpers.ts: its helpers, under a name the app chooses
+export * as charts from '@tiaforge-ui/sinter-charts';
+```
+
 ```html
 <sn-resource name="visits" src="/api/visits" type="Month[]"></sn-resource>
 <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] }), label: 'Visits per month' }"></chart-plot>
@@ -27,13 +39,21 @@ and tooltip values are missing. Charts the build draws work with 0.24.0.
   browser; one without an offset is taken as UTC.
 - Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines.
 - Each call lays a chart out: a pure function (`sinter/plot.ts`), so it folds at build time. The fields are typed by the
-  rows: a misspelled one is `SN208`.
-- A pie has at most eight slices: the smallest of more are one, "Other". The table has them all.
+  rows: a misspelled one, or a text where a number belongs, is `SN208`.
+- A pie has at most eight slices: the smallest of more are one, "Other" (`other` names it). The table has them all.
 - `<chart-plot>` draws it. Positions are percentages, so it is responsive without a `ResizeObserver`. Where the build
   knows the data, every point's tooltip is in the HTML and shown with `:hover`, with no script. Where data arrives or
   changes in the browser, there is one tooltip, and the table's rows only while it is open.
 - The layout is the only TypeScript. Tooltips, the table and the pointer are sinter markup: state, handlers and bindings,
   no component script.
+- Slots: `empty` is shown in the plot's place while there are no rows, `table` is the text that opens the table:
+
+  ```html
+  <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: 'visits' }), label: 'Visits' }">
+    <p slot="empty" data-sn-text="$meta.visits.loading ? 'Loading…' : 'No visits yet'"></p>
+    <span slot="table">As a table</span>
+  </chart-plot>
+  ```
 - Colors: `--chart-1` … `--chart-8`, `--chart-surface`; height: `--chart-height`. Past three groups in a scatter chart, some colors are hard to
   tell apart for color-blind readers.
 

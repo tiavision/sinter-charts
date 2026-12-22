@@ -36,7 +36,7 @@ function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unk
   const cells: (string | number | null)[] = [], keys = fields.map(keyOf);
   (rows ?? []).forEach((r, i) => {
     cells.push(String(title(r, i) ?? ''));
-    for (const key of keys) cells.push(number(r[key]));
+    for (const key of keys) cells.push(number(r[key as keyof T]));
   });
   return cells;
 }
@@ -54,7 +54,7 @@ function plot(cells: Cells, labels: readonly string[], digits: number, values: r
   };
 }
 
-type AxesOptions<T extends object> = Pick<LineOptions<T>, 'time'> & BarOptions<T>;
+interface AxesOptions<T extends object> { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean; stacked?: boolean; horizontal?: boolean }
 
 function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
   const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf);
@@ -125,14 +125,14 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   });
 }
 
-function round<T extends object>(rows: Rows<T>, { x, y }: PieOptions<T>, hole: number): Plot {
+function round<T extends object>(rows: Rows<T>, { x, y, other = 'Other' }: PieOptions<T>, hole: number): Plot {
   const cells = read(rows, (r) => r[x], [y]), n = cells.length / 2;
   const value = (row: number) => Math.max(0, Number(cells[row * 2 + 1]));
   let slices = Array.from({ length: n }, (_, row) => row).filter((row) => value(row) > 0);
   const total = slices.reduce((sum, row) => sum + value(row), 0);
   if (slices.length > SLICES) {
     const big = new Set(slices.toSorted((a, b) => value(b) - value(a)).slice(0, SLICES - 1));
-    cells.push('Other', slices.reduce((sum, row) => (big.has(row) ? sum : sum + value(row)), 0));
+    cells.push(other, slices.reduce((sum, row) => (big.has(row) ? sum : sum + value(row)), 0));
     slices = [...slices.filter((row) => big.has(row)), n];
   }
   const { digits } = axis(0, total);

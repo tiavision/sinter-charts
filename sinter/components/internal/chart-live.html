@@ -15,7 +15,7 @@
       <template data-sn-if="px !== null && plot.places.length"><template data-sn-for="i in [plot.places.map((p) => Math.abs(p - at * 100)).reduce((best, d, j, all) => d < all[best] ? j : best, 0)]" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i }"></chart-tip></template></template>
       <template data-sn-if="px !== null && plot.n && !plot.spots.length && !plot.places.length"><template data-sn-for="i in [Math.max(0, Math.min(plot.n - 1, plot.kind === 'bar' ? Math.floor(at * plot.n) : Math.round(at * (plot.n - 1))))]" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i }"></chart-tip></template></template>
     </svg>
-    <details data-sn-on-toggle="open = $el.open"><summary>Show as table</summary><template data-sn-if="open"><chart-table data-sn-with="{ plot }"></chart-table></template></details>
+    <details data-sn-show="plot.n" data-sn-on-toggle="open = $el.open"><summary><slot name="table"></slot></summary><template data-sn-if="open"><chart-table data-sn-with="{ plot }"></chart-table></template></details>
   </div>
 </template>
 

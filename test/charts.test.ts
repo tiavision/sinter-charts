@@ -129,6 +129,60 @@ test('the fixture pages check with no error and no warning', () => {
   expect(r.stdout + r.stderr).toMatch(/2 page\(s\), 0 error\(s\), 0 warning\(s\)/);
 });
 
+test('mistakes in a chart are build errors at its line', () => {
+  const wrong = {
+    "charts.line(visits, { x: 'month', y: 'visit' })": 'visit',
+    "charts.line(visits, { x: 'month', y: 'month' })": 'month',
+    "charts.line(visits, { x: 'month', y: ['visits', { key: 'gaol' }] })": 'gaol',
+    "charts.area(visits, { x: 'month', y: 'visits', stackd: true })": 'stackd',
+    "charts.bar(visits, { x: 'month', y: 'visits', stackd: true })": 'stackd',
+    "charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true }], horizontal: true })": '',
+    "charts.bar(visits, { x: 'month', y: 'visits', time: true })": 'time',
+    "charts.scatter(pages, { x: 'team', y: 'time' })": 'team',
+    "charts.scatter(pages, { x: 'size', y: 'time', size: 'team' })": 'team',
+    "charts.pie(browsers, { x: 'name', y: 'name' })": 'name',
+  };
+  const root = mkdtempSync(join(PKG, 'node_modules/.mistakes-'));
+  try {
+    for (const f of ['sinter', 'fixtures', 'package.json']) cpSync(join(PKG, f), join(root, f), { recursive: true });
+    mkdirSync(join(root, 'node_modules/@tiaforge-ui'), { recursive: true });
+    symlinkSync(join(PKG, 'node_modules/@tiaforge-ui/sinter'), join(root, 'node_modules/@tiaforge-ui/sinter'), 'dir');
+    rmSync(join(root, 'fixtures/live.html'));
+    const page = readFileSync(join(PKG, 'fixtures/index.html'), 'utf8').split('  <main>')[0]!, first = page.split('\n').length + 1;
+    writeFileSync(join(root, 'fixtures/index.html'), `${page}<main>\n${Object.keys(wrong).map((c) => `<chart-plot data-sn-with="{ plot: ${c}, label: 'x' }"></chart-plot>`).join('\n')}\n</main></body></html>`);
+    const r = spawnSync(process.execPath, [join(PKG, 'node_modules/@tiaforge-ui/sinter/dist/cli.js'), 'check'], { cwd: root, encoding: 'utf8' }), out = (r.stdout + r.stderr).split('\n');
+    Object.entries(wrong).forEach(([call, name], i) => {
+      const error = out.find((l) => l.includes(`fixtures/index.html:${first + i}:`) && l.includes('error SN208'));
+      expect(error, call).toBeDefined();
+      expect(error).toContain(name);
+    });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a chart without rows shows its empty slot, and its texts can be translated', () => app(
+  { 'index.html': `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>t</title></head>
+<body data-sn-state="{ rows: [] }">
+  <sn-resource name="visits" src="file:./visits.json" type="Month[]"></sn-resource>
+  <button data-sn-on-click="rows = visits.slice(0, 2)"></button>
+  <chart-plot data-sn-with="{ plot: charts.line(rows, { x: 'month', y: 'visits' }), label: 'Live' }"><p slot="empty">Keine Daten</p><span slot="table">Als Tabelle</span></chart-plot>
+  <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: 'visits' }), label: 'Static' }"><p slot="empty">Keine Daten</p><span slot="table">Als Tabelle</span></chart-plot>
+</body></html>` },
+  async (dist) => {
+    const { page: open, close } = await serve(dist);
+    try {
+      const page = await open(), live = page.locator('figure').nth(0), fixed = page.locator('figure').nth(1);
+      await expect.poll(() => live.locator('.empty').textContent()).toBe('Keine Daten');
+      expect(await live.locator('summary').isVisible()).toBe(false);
+      expect([await fixed.locator('.empty').count(), await fixed.locator('summary').textContent()]).toEqual([0, 'Als Tabelle']);
+      const height = (await live.boundingBox())!.height;
+      await page.evaluate(() => document.querySelector('button')!.click());
+      await expect.poll(() => live.locator('.empty').count()).toBe(0);
+      expect(await live.locator('summary').textContent()).toBe('Als Tabelle');
+      expect((await live.boundingBox())!.height).toBeCloseTo(height, 0);
+    } finally { await close(); }
+  },
+));
+
 test('a missing value is a gap in a line, not a zero', () => {
   const p = line([{ t: 'a', v: 1 }, { t: 'b', v: null }, { t: 'c', v: 3 }, { t: 'd', v: 4 }], { x: 't', y: 'v' });
   expect(p.series[0]!.path).toBe('M0 75M66.67 25L100 0');
@@ -173,6 +227,7 @@ test('a pie is whole: one slice, empty and negative values left out, the smalles
   expect(pie([{ t: 'a', v: 3 }, { t: 'b', v: 0 }, { t: 'c', v: null }, { t: 'd', v: -1 }], { x: 't', y: 'v' }).series).toMatchObject([{ label: 'a', text: '100%', path: 'M50 0A50 50 0 0 1 50 100A50 50 0 0 1 50 0L50 50Z' }]);
   const p = doughnut(Array.from({ length: 20 }, (_, i) => ({ t: 'n' + i, v: 20 - i })), { x: 't', y: 'v' });
   expect(p.series.map((s) => s.label)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'Other']);
+  expect(pie(Array.from({ length: 9 }, (_, i) => ({ t: 'n' + i, v: 9 - i })), { x: 't', y: 'v', other: 'Rest' }).series.at(-1)!.label).toBe('Rest');
   expect([p.total, p.spots.at(-1)!.end, p.cells[p.spots.at(-1)!.row * 2 + 1], p.n]).toEqual(['210', 1, 91, 20]);
 });
 

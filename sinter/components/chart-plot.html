@@ -2,6 +2,8 @@
   chart-plot: what `charts.line(…)`, `area`, `bar`, `pie`, `doughnut` or `scatter` laid out.
   <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: 'visits' }), label: 'Visits per month' }"></chart-plot>
 
+  Slots: `empty`, in the plot's place while there are no rows; `table`, the text that opens the table.
+
   Its tooltip and table are chosen per use, at build time: where the build knows the data, every point's tooltip is in
   the HTML and shown with :hover, so the page needs no script (<chart-hover>); otherwise there is one
   tooltip, for the point the pointer is at, so an update writes the lines and little else (<chart-live>).
@@ -16,8 +18,9 @@
       </template>
       <div class="body" data-sn-class="{ mid: p.gutter === 6, far: p.gutter === 9, round: p.kind === 'pie' }">
         <chart-drawing data-sn-with="{ plot: p, label }"></chart-drawing>
-        <template data-sn-if="$build && (!!p || !p)"><chart-hover data-sn-with="{ plot: p }"></chart-hover></template>
-        <template data-sn-else><chart-live data-sn-with="{ plot: p }"></chart-live></template>
+        <template data-sn-if="$build && (!!p || !p)"><chart-hover data-sn-with="{ plot: p }"><slot name="table" slot="table">Show as table</slot></chart-hover></template>
+        <template data-sn-else><chart-live data-sn-with="{ plot: p }"><slot name="table" slot="table">Show as table</slot></chart-live></template>
+        <template data-sn-if="!p.n"><div class="empty"><slot name="empty"></slot></div></template>
       </div>
     </div></template>
   </figure>
@@ -41,6 +44,7 @@
   figcaption { font-weight: 600; }
   ul { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 0.4rem; }
+  .empty { position: absolute; inset-inline: 0; inset-block-start: 0.875rem; block-size: var(--chart-height, 14rem); display: grid; place-content: center; text-align: center; }
   /* where the plot starts and how wide it is, for the drawing and what lies over it */
   .body { display: flow-root; position: relative; --start: 3.5rem; --wide: calc(100% - 4.5rem); }
   .mid { --start: 6rem; --wide: calc(100% - 7rem); }

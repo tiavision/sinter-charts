@@ -1,33 +1,29 @@
-/** a field, or a field with the name the legend, the tooltip and the table show */
-export type Field<T extends object> = (keyof T & string) | { key: keyof T & string; label?: string };
+/** the names of T's fields that hold an F, or nothing: a text where a chart needs a number is a build error */
+export type KeyOf<T extends object, F> = { [K in keyof T & string]-?: NonNullable<T[K]> extends F ? K : never }[keyof T & string];
+/** a field with a number, or one with the name the legend, the tooltip and the table show */
+export type Field<T extends object> = KeyOf<T, number> | { key: KeyOf<T, number>; label?: string };
 
 /** The fields to draw. Typed by the rows, so a misspelled field is a build error. */
 export interface Options<T extends object> {
   x: keyof T & string;
   y: Field<T> | readonly Field<T>[];
 }
-export interface LineOptions<T extends object> extends Options<T> {
-  /** `x` is a time (an ISO date or time, or ms): rows are as far apart as their times, which are shown in UTC */
-  time?: boolean;
-}
-export interface AreaOptions<T extends object> extends LineOptions<T> {
-  /** each series on top of the one before; for values from zero up */
-  stacked?: boolean;
-}
-/** `line`: a line over the bars, not a bar; `horizontal` bars have none */
-export type BarField<T extends object> = Field<T> | { key: keyof T & string; label?: string; line: boolean };
-export interface BarOptions<T extends object> {
-  x: keyof T & string;
-  y: BarField<T> | readonly BarField<T>[];
-  /** the series of a row in one bar, not side by side */
-  stacked?: boolean;
-  /** bars from left to right, for long names */
-  horizontal?: boolean;
-}
+/** `time`: `x` is an ISO date or time, or ms: rows are as far apart as their times, which are shown in UTC */
+export type LineOptions<T extends object> = (Options<T> & { time?: false }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true });
+/** `stacked`: each series on top of the one before; for values from zero up */
+export type AreaOptions<T extends object> = LineOptions<T> & { stacked?: boolean };
+/** `line`: a line over the bars, not a bar */
+export type BarField<T extends object> = Field<T> | { key: KeyOf<T, number>; label?: string; line: boolean };
+/** `stacked`: the series of a row in one bar, not side by side; `horizontal`: from left to right, for long names, without lines */
+export type BarOptions<T extends object> = { x: keyof T & string; stacked?: boolean } & (
+  | { y: BarField<T> | readonly BarField<T>[]; horizontal?: false }
+  | { y: Field<T> | readonly Field<T>[]; horizontal: true });
 export interface PieOptions<T extends object> {
   /** a slice's name */
   x: keyof T & string;
   y: Field<T>;
+  /** the name of the slice that the smallest are in, past eight: "Other" */
+  other?: string;
 }
 export interface ScatterOptions<T extends object> {
   x: Field<T>;
