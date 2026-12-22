@@ -1,6 +1,6 @@
 <!--
   The tooltip of row `i` (of a pie or a scatter chart: of spot `i`), in an <svg> that covers the plot. It is beside the
-  row's place (x, y), on the side with more room.
+  row's place (x, y), on the side with more room. Its sizes are in em, so it grows with its text.
 -->
 <template data-sn-props="{ plot: Plot; i: number }">
   <svg class="tip" data-sn-let="{
@@ -9,21 +9,21 @@
     at: plot.places.length ? plot.places[i] : plot.kind === 'bar' ? (i + 0.5) * 100 / plot.n : plot.n > 1 ? i * 100 / (plot.n - 1) : 50,
     x: spot ? spot.x : plot.horizontal ? 50 : at,
     y: spot ? spot.y : plot.horizontal ? at : 0,
-    left: x > 50 ? -plot.tipWidth - 10 : 10,
-    top: y > 50 ? -30 - plot.labels.length * 18 : 0
+    left: x > 50 ? -plot.tipWidth - 0.875 : 0.875,
+    top: y > 50 ? -2.5 - plot.labels.length * 1.5 : 0
   }">
     <template data-sn-if="plot.kind === 'line'"><g>
       <line y1="0" y2="100%" data-sn-attr="{ x1: at.toFixed(2) + '%', x2: at.toFixed(2) + '%' }"></line>
-      <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><circle r="4" data-sn-let="{ v: plot.cells[row + 1 + k], end: plot.stacked ? plot.cells.slice(row + 1, row + 2 + k).map(Number).reduce((sum, c) => sum + c, 0) : Number(v) }" data-sn-attr="{ cx: at.toFixed(2) + '%', cy: (100 - (end - plot.low) / (plot.high - plot.low) * 100).toFixed(2) + '%', fill: 'var(--s' + k + ', gray)', visibility: v === null ? 'hidden' : null }"></circle></template>
+      <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><circle r="4" data-sn-let="{ v: plot.cells[row + 1 + k], end: plot.stacked ? plot.cells.slice(row + 1, row + 2 + k).map(Number).reduce((sum, c) => sum + c, 0) : Number(v) }" data-sn-attr="{ cx: at.toFixed(2) + '%', cy: (100 - (end - plot.low) / (plot.high - plot.low) * 100).toFixed(2) + '%', fill: plot.series[k].color, visibility: v === null ? 'hidden' : null }"></circle></template>
     </g></template>
     <template data-sn-if="plot.kind === 'scatter' && spot"><circle class="ring" data-sn-attr="{ cx: x + '%', cy: y + '%', r: (spot ? spot.r : 0) + 2 }"></circle></template>
     <svg class="box" data-sn-attr="{ x: x.toFixed(2) + '%', y: y.toFixed(2) + '%' }">
-      <rect class="card" rx="4" data-sn-attr="{ x: left, y: top, width: plot.tipWidth, height: 30 + plot.labels.length * 18 }"></rect>
-      <text class="strong" data-sn-attr="{ x: left + 10, y: top + 20 }" data-sn-text="plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row]"></text>
+      <rect class="card" rx="4" data-sn-attr="{ x: left + 'em', y: top + 'em', width: plot.tipWidth + 'em', height: 2.5 + plot.labels.length * 1.5 + 'em' }"></rect>
+      <text class="strong" data-sn-attr="{ x: left + 0.875 + 'em', y: top + 1.625 + 'em' }" data-sn-text="plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row]"></text>
       <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><g data-sn-let="{ v: plot.cells[row + 1 + k] }">
-        <rect width="10" height="3" data-sn-attr="{ x: left + 10, y: top + 35 + k * 18, fill: 'var(--s' + (spot ? spot.k : k) + ', gray)' }"></rect>
-        <text class="strong" data-sn-attr="{ x: left + 26, y: top + 40 + k * 18 }" data-sn-text="v === null ? '–' : number(v, { maximumFractionDigits: plot.digits })"></text>
-        <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 10, y: top + 40 + k * 18 }" data-sn-text="spot && spot.share !== null ? (spot.share < 0.01 ? '<' : '') + number(spot.share < 0.01 ? 0.01 : spot.share, { style: 'percent' }) : l"></text>
+        <rect width="0.875em" height="0.25em" data-sn-attr="{ x: left + 0.875 + 'em', y: top + 2.875 + k * 1.5 + 'em', fill: plot.series[spot ? spot.k : k].color }"></rect>
+        <text class="strong" data-sn-attr="{ x: left + 2.25 + 'em', y: top + 3.375 + k * 1.5 + 'em' }" data-sn-text="v === null ? '–' : number(v, { maximumFractionDigits: plot.digits })"></text>
+        <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 0.875 + 'em', y: top + 3.375 + k * 1.5 + 'em' }" data-sn-text="spot && spot.share !== null ? (spot.share < 0.01 ? '<' : '') + number(spot.share < 0.01 ? 0.01 : spot.share, { style: 'percent' }) : l"></text>
       </g></template>
     </svg>
   </svg>
@@ -34,8 +34,8 @@
   line { stroke: currentColor; opacity: 0.4; }
   circle { stroke: var(--chart-surface, Canvas); stroke-width: 2px; }
   .ring { fill: none; stroke: currentColor; }
-  .card { fill: var(--chart-surface, Canvas); stroke: color-mix(in srgb, currentColor 25%, transparent); }
-  text { fill: currentColor; }
+  .card { fill: var(--chart-tip, var(--chart-surface, Canvas)); stroke: var(--chart-tip-border, color-mix(in srgb, currentColor 25%, transparent)); }
+  text { fill: var(--chart-tip-text, currentColor); }
   .strong { font-weight: 600; }
   .name { opacity: 0.7; }
 </style>

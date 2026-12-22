@@ -9,7 +9,7 @@ import sinter from '@tiaforge-ui/sinter/vite';
 const PKG = join(import.meta.dirname, '..'), OUT = join(PKG, 'docs/pictures');
 const NAMES = {
   Line: 'line', Bars: 'bars', Area: 'area', 'Stacked area': 'stacked-area', 'Stacked bars': 'stacked-bars', 'Horizontal bars': 'horizontal-bars', Pie: 'pie', Doughnut: 'doughnut',
-  'Scatter: load time by page size': 'scatter', 'Bubbles: with visits': 'bubbles', 'Time axis: build time': 'time', 'Bars and a line': 'bars-line',
+  'Scatter: load time by page size': 'scatter', 'Bubbles: with visits': 'bubbles', 'Time axis: build time': 'time', 'Bars and a line': 'bars-line', Styled: 'styled',
 };
 const root = mkdtempSync(join(tmpdir(), 'sinter-charts-pictures-')), browser = await chromium.launch();
 try {
@@ -29,7 +29,7 @@ try {
     for (const figure of await page.locator('figure').all()) {
       const name = NAMES[await figure.locator('figcaption').textContent()];
       if (!name) throw new Error('a chart of the fixture page has no name here');
-      if (name === 'line') { const box = await figure.locator('.over').boundingBox(); await page.mouse.move(box.x + box.width * 0.36, box.y + 60); }
+      if (name === 'line' || name === 'styled') { const box = await figure.locator('.over').boundingBox(); await page.mouse.move(box.x + box.width * 0.36, box.y + 60); }
       await figure.screenshot({ path: join(OUT, `${name}-${colorScheme}.png`) });
     }
     await page.close();

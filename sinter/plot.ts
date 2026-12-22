@@ -46,9 +46,10 @@ function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unk
   return cells;
 }
 
-const series = (label: string, more: Partial<Series> = {}): Series => ({ label, share: null, path: '', area: '', bars: [], ...more });
+/** the `k`-th series, in its own color or its place's (<chart-plot> has them); past eight, gray */
+const series = (k: number, label: string, more: Partial<Series> = {}): Series => ({ label, color: `var(--s${k}, gray)`, share: null, path: '', area: '', bars: [], ...more });
 
-/** What all charts have; the tooltip is as wide as its longest line at 12px, about 7px a character: no text is measured. A date is longer in words than its title. */
+/** What all charts have; the tooltip is as wide as its longest line, about 0.6em a character: no text is measured. A date is longer in words than its title. */
 function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
   const width = labels.length + 1;
   let title = 0;
@@ -56,7 +57,7 @@ function plot(cells: Cells, labels: readonly string[], digits: number, values: r
   return {
     stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: null, low: 0, high: 1,
     cells, labels, digits,
-    tipWidth: 40 + 7 * Math.max(title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1),
+    tipWidth: Math.ceil((3.375 + 0.585 * Math.max(title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1)) * 8) / 8,
     ...more,
   };
 }
@@ -115,9 +116,10 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
     xTicks: horizontal ? values : names,
     places: times.map((_, i) => X(i)),
     series: labels.map((label, k) => {
+      const f = fields[k]!, own = typeof f === 'object' && 'color' in f && f.color ? { color: f.color } : {};
       if (isLine[k]) {
         const value = (i: number) => end(i, k);
-        return series(label, { path: pathOf(n, value, X, Y), area: filled ? pathOf(n, value, X, Y, true).replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
+        return series(k, label, { ...own, path: pathOf(n, value, X, Y), area: filled ? pathOf(n, value, X, Y, true).replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
       }
       const bars: Bar[] = [];
       for (let i = 0; i < n; i++) {
@@ -127,7 +129,7 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
         const across = pct(i * slot + (slot - group) / 2 + (stacked ? 0 : side[k]! * one) + one * 0.04), thick = pct(one * 0.92), long = pct(Math.abs(to - from));
         bars.push(horizontal ? { x: pct(100 - Math.max(to, from)), y: across, w: long, h: thick } : { x: across, y: Math.min(to, from), w: thick, h: long });
       }
-      return series(label, { bars });
+      return series(k, label, { ...own, bars });
     }),
   });
 }
@@ -154,7 +156,7 @@ function round<T extends object>(rows: Rows<T>, { x, y, other = 'Other' }: PieOp
     const arc = (r: number, to: readonly number[], way: 0 | 1) => to.map((t) => `A${r} ${r} 0 0 ${way} ${on(t, r).join(' ')}`).join('');
     const path = `M${on(start, 50).join(' ')}${arc(50, [half, end], 1)}L${on(end, hole).join(' ')}${hole ? arc(hole, [half, start], 0) : ''}Z`;
     start = end;
-    return series(cells[row * 2] as string, { share, path });
+    return series(k, cells[row * 2] as string, { share, path });
   });
   return plot(cells, [labelOf(y)], digits, [total], { kind: 'pie', n, series: drawn, spots, total: hole && n ? total : null });
 }
@@ -184,7 +186,7 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
   const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
   return plot(cells, fields.map(labelOf), Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
     kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks),
-    series: Array.from(groups.keys(), (label, k) => series(label, { path: paths[k]! })),
+    series: Array.from(groups.keys(), (label, k) => series(k, label, { path: paths[k]! })),
   });
 }
 

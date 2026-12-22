@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Playwright's image has the browser and its system libraries: keep the tag at the version in package-lock.json
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The fixes that live charts need are in no release of sinter yet (0.24.0 is the latest): this commit has them.
+      # With the next release, raise the version in package.json and delete these two steps.
+      - uses: actions/checkout@v4
+        with:
+          repository: tiaforge/sinter
+          ref: 4082f1ae781a88078b3975326549f324b42253da
+          path: .sinter-main
+      - run: |
+          (cd .sinter-main && npm ci && npm run build && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          rm -rf .sinter-main
+          npm install --no-save "$RUNNER_TEMP"/tiaforge-ui-sinter-*.tgz
+      - run: npm run typecheck
+      - run: npm test

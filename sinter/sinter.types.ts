@@ -3,21 +3,24 @@ export type KeyOf<T extends object, F> = { [K in keyof T & string]-?: NonNullabl
 /** a field with a number, or one with the name the legend, the tooltip and the table show */
 export type Field<T extends object> = KeyOf<T, number> | { key: KeyOf<T, number>; label?: string };
 
+/** a series of a line, an area or a bar chart; `color` is any CSS color, and stays with the series wherever it is in the list */
+export type SeriesField<T extends object> = Field<T> | { key: KeyOf<T, number>; label?: string; color?: string };
+
 /** The fields to draw. Typed by the rows, so a misspelled field is a build error. */
 export interface Options<T extends object> {
   x: keyof T & string;
-  y: Field<T> | readonly Field<T>[];
+  y: SeriesField<T> | readonly SeriesField<T>[];
 }
 /** `time`: `x` is an ISO date or time, or ms: rows are as far apart as their times, which are shown in UTC */
 export type LineOptions<T extends object> = (Options<T> & { time?: false }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true });
 /** `stacked`: each series on top of the one before; for values from zero up */
 export type AreaOptions<T extends object> = LineOptions<T> & { stacked?: boolean };
 /** `line`: a line over the bars, not a bar */
-export type BarField<T extends object> = Field<T> | { key: KeyOf<T, number>; label?: string; line: boolean };
+export type BarField<T extends object> = SeriesField<T> | { key: KeyOf<T, number>; label?: string; color?: string; line: boolean };
 /** `stacked`: the series of a row in one bar, not side by side; `horizontal`: from left to right, for long names, without lines */
 export type BarOptions<T extends object> = { x: keyof T & string; stacked?: boolean } & (
   | { y: BarField<T> | readonly BarField<T>[]; horizontal?: false }
-  | { y: Field<T> | readonly Field<T>[]; horizontal: true });
+  | { y: SeriesField<T> | readonly SeriesField<T>[]; horizontal: true });
 export interface PieOptions<T extends object> {
   /** a slice's name */
   x: keyof T & string;
@@ -43,7 +46,7 @@ export interface Bar { x: number; y: number; w: number; h: number }
 /** A slice's middle or a point: `r` in px, `k` its color, `row` its row in `cells`; a slice's `end` in turns, `share` of the whole */
 export interface Spot { x: number; y: number; r: number; k: number; row: number; end: number; share: number | null }
 /** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero. */
-export interface Series { label: string; share: number | null; path: string; area: string; bars: Bar[] }
+export interface Series { label: string; color: string; share: number | null; path: string; area: string; bars: Bar[] }
 
 /** Where everything goes. x and y are percentages of the plot, so a chart is responsive with no script. */
 export interface Plot {
@@ -52,7 +55,7 @@ export interface Plot {
   horizontal: boolean;
   /** so many points that a line's corners or a dot's shape are not seen: they are drawn the cheap way */
   dense: boolean;
-  /** the room for the labels of the y axis, in rem */
+  /** the room for the labels of the y axis: small, middle or large */
   gutter: 3.5 | 6 | 9;
   series: Series[];
   yTicks: Tick[];
@@ -72,7 +75,7 @@ export interface Plot {
   high: number;
   /** how many decimals a number shows at most */
   digits: number;
-  /** in px */
+  /** in em */
   tipWidth: number;
 }
 export type Cells = readonly (string | number | null)[];

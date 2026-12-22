@@ -239,7 +239,7 @@ charts.scatter(pages, {
 | Pie, doughnut | `charts.pie(rows, { x, y })`, `charts.doughnut(rows, { x, y })`: `x` names the slices |
 | Scatter, bubbles | `charts.scatter(rows, { x, y, by, title, size })`: a color per value of `by`, a bubble's area is `size` |
 
-- `y` of a line, an area or bars is a field or a list of them. A field is its name, or `{ key, label }`.
+- `y` of a line, an area or bars is a field or a list of them. A field is its name, or `{ key, label, color }`.
 - `time: true`: `x` is an ISO date or time, or milliseconds. Rows are sorted and as far apart as their times, the labels
   are round dates, and rows without a valid time are left out. Times are shown in UTC, the same in the build and in every
   browser; one without an offset is taken as UTC.
@@ -263,8 +263,57 @@ charts.scatter(pages, {
     <span slot="table">As a table</span>
   </chart-plot>
   ```
-- Colors: `--chart-1` … `--chart-8`, `--chart-surface`; height: `--chart-height`. Past three groups in a scatter chart, some colors are hard to
-  tell apart for color-blind readers.
+
+## Styling
+
+A chart takes its text color and font from the page. The rest are CSS variables, set for the whole page (`:root`) or around one
+chart, so a styled chart needs no JavaScript either:
+
+| Variable | What | Default |
+| --- | --- | --- |
+| `--chart-1` … `--chart-8` | the colors of the series, slices or groups, in order | eight, for light and dark |
+| `--chart-surface` | the color behind the chart, seen between slices and around dots | `Canvas` |
+| `--chart-height` | the plot's height | `14rem` |
+| `--chart-text-size` | the text of the axes and the tooltip, which grows with it | `0.75rem` |
+| `--chart-grid` | the grid lines' color, `transparent` for none | the text color, 14% |
+| `--chart-line-width` | of a line | `2px` |
+| `--chart-area-opacity` | of an area that is not stacked | `0.2` |
+| `--chart-bar-radius` | the corners of a bar | `2px` |
+| `--chart-tip`, `--chart-tip-border`, `--chart-tip-text` | the tooltip's colors | `--chart-surface`, the text color at 25%, the text color |
+
+A series of a line, an area or a bar chart can have its own `color`, any CSS color, `var(…)` included. It keeps it wherever
+it is in the list:
+
+<table><tr><td>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/styled-dark.png"><img alt="Styled chart" src="docs/pictures/styled-light.png" width="400"></picture>
+</td><td>
+
+```css
+.styled {
+  --chart-1: #0f766e;
+  --chart-line-width: 3px;
+  --chart-grid: transparent;
+  --chart-bar-radius: 6px;
+  --chart-text-size: 0.875rem;
+  --chart-tip: #1e293b;
+  --chart-tip-text: white;
+  font-family: Georgia, serif;
+}
+```
+
+```js
+charts.bar(visits, { x: 'month', y: [
+  'visits',
+  { key: 'goal', line: true,
+    color: 'crimson' },
+] })
+```
+
+</td></tr></table>
+
+- The default colors are chosen for color-blind readers next to each other; your own are not checked. Past three groups in a
+  scatter chart, some of the defaults are hard to tell apart too.
+- Lines of more than 1,500 points are drawn for a width of 2px: thinner ones can show gaps in a wide chart.
 
 ## Compared with uPlot and Chart.js
 

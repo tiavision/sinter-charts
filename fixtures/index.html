@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
   <title>sinter-charts</title>
-  <style>:root { color-scheme: light dark; font-family: system-ui, sans-serif } main { max-width: 76rem; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)) }</style>
+  <style>:root { color-scheme: light dark; font-family: system-ui, sans-serif } main { max-width: 76rem; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)) }
+    .styled { --chart-1: #0f766e; --chart-line-width: 3px; --chart-area-opacity: 0.4; --chart-grid: transparent; --chart-bar-radius: 6px; --chart-text-size: 0.875rem; --chart-tip: #1e293b; --chart-tip-border: transparent; --chart-tip-text: white; font-family: Georgia, serif }</style>
 </head>
 <body>
   <!-- made-up numbers from files: the charts are drawn at build time and the page ships no JavaScript -->
@@ -25,6 +26,7 @@
     <chart-plot data-sn-with="{ plot: charts.scatter(pages, { x: 'size', y: 'time', size: 'visits', by: 'team', title: 'page' }), label: 'Bubbles: with visits' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true }), label: 'Time axis: build time' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true }] }), label: 'Bars and a line' }"></chart-plot>
+    <div class="styled"><chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true, color: 'crimson' }] }), label: 'Styled' }"></chart-plot></div>
   </main>
 </body>
 </html>

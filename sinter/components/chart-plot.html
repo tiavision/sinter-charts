@@ -14,7 +14,7 @@
     <!-- a prop is its expression, run at every read; a list's item is a value: the chart is laid out once per change -->
     <template data-sn-for="p in [plot]" data-sn-key="'chart'"><div>
       <template data-sn-if="p.series.length > 1 || p.kind === 'pie'">
-        <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" rx="1.5" data-sn-attr="{ y: p.kind === 'bar' && s.path ? 3.5 : 0, height: p.kind === 'bar' && s.path ? 3 : 10, fill: 'var(--s' + k + ', gray)' }"></rect></svg><span data-sn-text="s.label"></span><template data-sn-if="s.share !== null"><b data-sn-text="((s.share ?? 0) < 0.01 ? '<' : '') + number((s.share ?? 0) < 0.01 ? 0.01 : s.share ?? 0, { style: 'percent' })"></b></template></li></template></ul>
+        <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" rx="1.5" data-sn-attr="{ y: p.kind === 'bar' && s.path ? 3.5 : 0, height: p.kind === 'bar' && s.path ? 3 : 10, fill: s.color }"></rect></svg><span data-sn-text="s.label"></span><template data-sn-if="s.share !== null"><b data-sn-text="((s.share ?? 0) < 0.01 ? '<' : '') + number((s.share ?? 0) < 0.01 ? 0.01 : s.share ?? 0, { style: 'percent' })"></b></template></li></template></ul>
       </template>
       <div class="body" data-sn-class="{ mid: p.gutter === 6, far: p.gutter === 9, round: p.kind === 'pie' }">
         <chart-drawing data-sn-with="{ plot: p, label }"></chart-drawing>
@@ -27,7 +27,18 @@
 </template>
 
 <style>
-  /* An app themes a chart with --chart-1 … --chart-8, --chart-surface, --chart-height and its own `color`. */
+  /*
+    An app themes a chart, or all of them, with its own `color` and font, and with
+      --chart-1 … --chart-8     the series' colors
+      --chart-surface           the color behind the chart: of gaps between slices, rings around dots and the tooltip
+      --chart-height            14rem
+      --chart-text-size         of the axes and the tooltip, 0.75rem
+      --chart-grid              the grid lines' color; `transparent` for none
+      --chart-line-width        2px
+      --chart-area-opacity      of an area that is not stacked, 0.2
+      --chart-bar-radius        2px
+      --chart-tip, --chart-tip-border, --chart-tip-text   the tooltip's colors
+  */
   .chart {
     --s0: var(--chart-1, light-dark(#257de0, #338ced));
     --s1: var(--chart-2, light-dark(#f47230, #e76624));
@@ -39,15 +50,15 @@
     --s7: var(--chart-8, light-dark(#ec4647, #eb6263));
     margin: 0; font-size: 0.875rem;
     /* the title, the plot with its margins and the table's summary: the place is kept until there is data */
-    min-block-size: calc(var(--chart-height, 14rem) + 2.625rem + 2lh);
+    min-block-size: calc(var(--chart-height, 14rem) + 0.875rem + var(--chart-text-size, 0.75rem) * 2.3333 + 2lh);
   }
   figcaption { font-weight: 600; }
   ul { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 0.4rem; }
   .empty { position: absolute; inset-inline: 0; inset-block-start: 0.875rem; block-size: var(--chart-height, 14rem); display: grid; place-content: center; text-align: center; }
   /* where the plot starts and how wide it is, for the drawing and what lies over it */
-  .body { display: flow-root; position: relative; --start: 3.5rem; --wide: calc(100% - 4.5rem); }
-  .mid { --start: 6rem; --wide: calc(100% - 7rem); }
-  .far { --start: 9rem; --wide: calc(100% - 10rem); }
+  .body { display: flow-root; position: relative; --text: var(--chart-text-size, 0.75rem); --start: calc(var(--text) * 4.6667); --wide: calc(100% - var(--start) - 1rem); }
+  .mid { --start: calc(var(--text) * 8); }
+  .far { --start: calc(var(--text) * 12); }
   .round { --start: calc(50% - var(--chart-height, 14rem) / 2); --wide: var(--chart-height, 14rem); }
 </style>

@@ -55,7 +55,7 @@ test('charts over a file are SVG in the HTML, tooltips and table included, and t
     const figure = (name: string) => [...doc.querySelectorAll('figure')].find((f) => f.querySelector('figcaption')!.textContent === name)!;
     expect([...figure('Line').querySelectorAll('.line')].map((p) => p.getAttribute('d')!.split('L').length)).toEqual([12, 12]);
     expect(Object.fromEntries([...doc.querySelectorAll('figure')].map((f) => [f.querySelector('figcaption')!.textContent, f.querySelectorAll('.band .tip').length]))).toEqual({
-      Line: 12, Bars: 12, Area: 12, 'Stacked area': 12, 'Stacked bars': 12, 'Horizontal bars': 10, Pie: 8, Doughnut: 8, 'Scatter: load time by page size': 42, 'Bubbles: with visits': 42, 'Time axis: build time': 12, 'Bars and a line': 12,
+      Line: 12, Bars: 12, Area: 12, 'Stacked area': 12, 'Stacked bars': 12, 'Horizontal bars': 10, Pie: 8, Doughnut: 8, 'Scatter: load time by page size': 42, 'Bubbles: with visits': 42, 'Time axis: build time': 12, 'Bars and a line': 12, Styled: 12,
     });
     expect(figure('Stacked bars').querySelectorAll('.bar')).toHaveLength(24);
     expect(figure('Stacked area').querySelectorAll('.area')).toHaveLength(2);
@@ -138,6 +138,8 @@ test('mistakes in a chart are build errors at its line', () => {
     "charts.bar(visits, { x: 'month', y: 'visits', stackd: true })": 'stackd',
     "charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true }], horizontal: true })": '',
     "charts.bar(visits, { x: 'month', y: 'visits', time: true })": 'time',
+    "charts.area(visits, { x: 'month', y: { key: 'visits', colour: 'red' } })": 'colour',
+    "charts.pie(browsers, { x: 'name', y: { key: 'visits', color: 'red' } })": 'color',
     "charts.scatter(pages, { x: 'team', y: 'time' })": 'team',
     "charts.scatter(pages, { x: 'size', y: 'time', size: 'team' })": 'team',
     "charts.pie(browsers, { x: 'name', y: 'name' })": 'name',
@@ -158,6 +160,34 @@ test('mistakes in a chart are build errors at its line', () => {
     });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('a chart is styled with CSS variables, a series has a color of its own, and the tooltip grows with its text', () => app(
+  { 'index.html': readFileSync(join(PKG, 'fixtures/index.html'), 'utf8') },
+  async (dist) => {
+    const { page: open, close } = await serve(dist);
+    try {
+      const page = await open();
+      const look = (label: string) => page.evaluate((label) => {
+        const figure = [...document.querySelectorAll('figure')].find((f) => f.querySelector('figcaption')!.textContent === label)!;
+        const css = (selector: string, name: string) => getComputedStyle(figure.querySelector(selector)!).getPropertyValue(name);
+        const text = [...figure.querySelectorAll('.tip')].flatMap((tip) => { const card = tip.querySelector('.card')!.getBoundingClientRect(); return [...tip.querySelectorAll('.box text')].map((t) => [card, t.getBoundingClientRect()] as const); });
+        return {
+          line: css('.line', 'stroke'), width: css('.line', 'stroke-width'), bar: css('.bar', 'fill'), radius: css('.bar', 'rx'), grid: css('.plot line', 'stroke'), size: css('.x', 'font-size'), card: css('.card', 'fill'), tip: css('.tip .strong', 'fill'),
+          legend: [...figure.querySelectorAll('li rect')].map((r) => getComputedStyle(r).fill), dot: css('.tip g + g > rect, .tip g > rect', 'fill'),
+          inside: text.length > 0 && text.every(([card, t]) => t.left >= card.left && t.right <= card.right && t.top >= card.top && t.bottom <= card.bottom),
+        };
+      }, label);
+      expect(await look('Styled')).toEqual({
+        line: 'rgb(220, 20, 60)', width: '3px', bar: 'rgb(15, 118, 110)', radius: '6px', grid: 'rgba(0, 0, 0, 0)', size: '14px', card: 'rgb(30, 41, 59)', tip: 'rgb(255, 255, 255)',
+        legend: ['rgb(15, 118, 110)', 'rgb(220, 20, 60)'], dot: 'rgb(15, 118, 110)', inside: true,
+      });
+      expect(await look('Bars and a line')).toMatchObject({ width: '2px', radius: '2px', size: '12px', inside: true });
+      // a user's larger text: everything is in rem and em
+      await page.addStyleTag({ content: 'html { font-size: 150% }' });
+      expect(await look('Bars and a line')).toMatchObject({ size: '18px', inside: true });
+    } finally { await close(); }
+  },
+));
 
 test('a chart without rows shows its empty slot, and its texts can be translated', () => app(
   { 'index.html': `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>t</title></head>
