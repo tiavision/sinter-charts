@@ -37,13 +37,13 @@ export interface ScatterOptions<T extends object> {
 }
 
 export type Kind = 'line' | 'bar' | 'pie' | 'scatter';
-/** `line`: with a grid line */
-export interface Tick { at: number; text: string; line: boolean }
+/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`. */
+export interface Tick { at: number; value: string | number; day: string; line: boolean }
 export interface Bar { x: number; y: number; w: number; h: number }
-/** A slice's middle or a point: `r` in px, `k` its color, `row` its row in `cells`; a slice's `end` in turns, `text` its share */
-export interface Spot { x: number; y: number; r: number; k: number; row: number; end: number; text: string }
+/** A slice's middle or a point: `r` in px, `k` its color, `row` its row in `cells`; a slice's `end` in turns, `share` of the whole */
+export interface Spot { x: number; y: number; r: number; k: number; row: number; end: number; share: number | null }
 /** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero. */
-export interface Series { label: string; text: string; path: string; area: string; bars: Bar[] }
+export interface Series { label: string; share: number | null; path: string; area: string; bars: Bar[] }
 
 /** Where everything goes. x and y are percentages of the plot, so a chart is responsive with no script. */
 export interface Plot {
@@ -62,8 +62,8 @@ export interface Plot {
   /** of a pie and a scatter chart */
   spots: Spot[];
   /** in a doughnut's middle */
-  total: string;
-  /** the numbers drawn: a title, then a value per label, row after row; `n` rows, and after them a pie's "Other" */
+  total: number | null;
+  /** the numbers drawn: a title (on a time axis YYYY-MM-DD, with the time of day if one row has it), then a value per label, row after row; `n` rows, and after them a pie's "Other" */
   cells: Cells;
   labels: readonly string[];
   n: number;

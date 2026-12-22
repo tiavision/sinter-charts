@@ -41,15 +41,15 @@ function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unk
   return cells;
 }
 
-const series = (label: string, more: Partial<Series> = {}): Series => ({ label, text: '', path: '', area: '', bars: [], ...more });
+const series = (label: string, more: Partial<Series> = {}): Series => ({ label, share: null, path: '', area: '', bars: [], ...more });
 
-/** What all charts have; the tooltip is as wide as its longest line at 12px, about 7px a character: no text is measured. */
-function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly string[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
+/** What all charts have; the tooltip is as wide as its longest line at 12px, about 7px a character: no text is measured. A date is longer in words than its title. */
+function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
   const width = labels.length + 1;
   return {
-    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: '', low: 0, high: 1,
+    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: null, low: 0, high: 1,
     cells, labels, digits,
-    tipWidth: 40 + 7 * Math.max(longest(cells.filter((_, i) => i % width === 0)), longest(labels) + longest(values) + digits + 1),
+    tipWidth: 40 + 7 * Math.max(longest(cells.filter((_, i) => i % width === 0)) + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1),
     ...more,
   };
 }
@@ -97,11 +97,11 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   const slot = 100 / n, group = slot * 0.7, one = stacked ? group : group / sides;
 
   const every = Math.max(1, Math.ceil(n / (horizontal ? Y_LABELS : X_LABELS)));
-  const names: Tick[] = time && n ? timeTicks(first, first + span, X_LABELS) : Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), text: cells[j * every * width] as string, line: false }));
+  const names: Tick[] = time && n ? timeTicks(first, first + span, X_LABELS) : Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), value: cells[j * every * width] as string, day: '', line: false }));
   const values = n ? ticks : [];
-  const yTicks = horizontal ? names.map((t) => ({ ...t, text: t.text.length > 19 ? t.text.slice(0, 18) + '…' : t.text })) : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
+  const yTicks = horizontal ? names.map((t) => ({ ...t, value: String(t.value).length > 19 ? String(t.value).slice(0, 18) + '…' : t.value })) : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
 
-  return plot(cells, labels, digits, values.map((t) => t.text), {
+  return plot(cells, labels, digits, values.map((t) => t.value), {
     kind, n, stacked, horizontal, low, high, yTicks,
     dense: n > COLUMNS / 2,
     gutter: gutter(yTicks),
@@ -141,15 +141,15 @@ function round<T extends object>(rows: Rows<T>, { x, y, other = 'Other' }: PieOp
   let start = 0;
   const spots: Spot[] = [], drawn = slices.map((row, k) => {
     const end = k === slices.length - 1 ? 1 : start + value(row) / total, half = (start + end) / 2;
-    const [sx, sy] = on(half, hole ? 40 : 30), share = (value(row) / total) * 100, text = share < 1 ? '<1%' : Math.round(share) + '%';
-    spots.push({ x: sx, y: sy, r: 0, k, row, end, text });
+    const [sx, sy] = on(half, hole ? 40 : 30), share = value(row) / total;
+    spots.push({ x: sx, y: sy, r: 0, k, row, end, share });
     // in two halves, so that no arc is longer than half a turn, a lone slice's neither
     const arc = (r: number, to: readonly number[], way: 0 | 1) => to.map((t) => `A${r} ${r} 0 0 ${way} ${on(t, r).join(' ')}`).join('');
     const path = `M${on(start, 50).join(' ')}${arc(50, [half, end], 1)}L${on(end, hole).join(' ')}${hole ? arc(hole, [half, start], 0) : ''}Z`;
     start = end;
-    return series(cells[row * 2] as string, { text, path });
+    return series(cells[row * 2] as string, { share, path });
   });
-  return plot(cells, [labelOf(y)], digits, [format(total, digits)], { kind: 'pie', n, series: drawn, spots, total: hole && n ? format(total, digits) : '' });
+  return plot(cells, [labelOf(y)], digits, [total], { kind: 'pie', n, series: drawn, spots, total: hole && n ? total : null });
 }
 
 /** `charts.scatter(people, { x: 'height', y: 'weight', by: 'team' })`; with `size`, a bubble chart */
@@ -168,14 +168,14 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
     left = Math.min(left, px); right = Math.max(right, px); min = Math.min(min, py); max = Math.max(max, py); largest = Math.max(largest, s);
   }
   const any = points.length > 0, h = any ? axis(left, right) : axis(0, 1), v = any ? axis(min, max) : axis(0, 1);
-  const spots = points.map((p): Spot => ({ x: pct(h.at(p.x)), y: pct(100 - v.at(p.y)), r: size ? Math.max(2, pct(BUBBLE * Math.sqrt(Math.max(0, p.size) / (largest || 1)))) : 4, k: p.k, row: p.row, end: 0, text: '' }));
+  const spots = points.map((p): Spot => ({ x: pct(h.at(p.x)), y: pct(100 - v.at(p.y)), r: size ? Math.max(2, pct(BUBBLE * Math.sqrt(Math.max(0, p.size) / (largest || 1)))) : 4, k: p.k, row: p.row, end: 0, share: null }));
   // small bubbles on top of large ones
   if (size) spots.sort((a, b) => b.r - a.r);
   // a group's points are one path, of stretches with no length: their round ends are the dots
   const paths = Array.from(groups, () => '');
   if (!size) for (const s of spots) paths[s.k] += `M${s.x} ${s.y}h0`;
   const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
-  return plot(cells, fields.map(labelOf), Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.text).concat(format(largest, 2)), {
+  return plot(cells, fields.map(labelOf), Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
     kind: 'scatter', n, spots, dense: n > COLUMNS * 2, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks),
     series: Array.from(groups.keys(), (label, k) => series(label, { path: paths[k]! })),
   });
@@ -186,7 +186,7 @@ function axis(min: number, max: number) {
   const step = niceStep((max - min) / 4 || Math.abs(max) / 4 || 1);
   const low = Math.floor(min / step) * step, high = Math.max(Math.ceil(max / step) * step, low + step);
   const digits = Math.min(20, Math.max(2, 1 - Math.floor(Math.log10(step)))), at = (v: number) => ((v - low) / (high - low)) * 100;
-  const ticks: Tick[] = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => ({ at: pct(at(low + i * step)), text: format(low + i * step, digits), line: true }));
+  const ticks: Tick[] = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => ({ at: pct(at(low + i * step)), value: Number((low + i * step).toFixed(digits)) + 0, day: '', line: true }));
   return { low, high, digits, ticks, at };
 }
 
@@ -212,8 +212,9 @@ function pathOf(n: number, value: (i: number) => number | null, X: (i: number) =
   return path;
 }
 
-const longest = (texts: readonly unknown[]) => texts.reduce<number>((n, t) => Math.max(n, String(t).length), 0);
-const gutter = (ticks: readonly Tick[]) => { const n = longest(ticks.map((t) => t.text)); return n < 8 ? 3.5 : n < 13 ? 6 : 9; };
+const longest = (texts: readonly unknown[]) => texts.reduce<number>((n, t) => Math.max(n, String(t).length + (typeof t === 'number' ? separators(t) : 0)), 0);
+const separators = (v: number) => Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1) / 3));
+const gutter = (ticks: readonly Tick[]) => { const n = longest(ticks.map((t) => t.value)); return n < 8 ? 3.5 : n < 13 ? 6 : 9; };
 
 /** 1, 2, 2.5 or 5 times a power of ten */
 function niceStep(raw: number): number {
@@ -221,6 +222,3 @@ function niceStep(raw: number): number {
   const m = raw / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
 }
-
-/** 12,500 and 0.25, as in <chart-tip> and <chart-table>: without Intl, which the build does not run */
-const format = (v: number, digits: number) => String(Number(v.toFixed(digits))).replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',');

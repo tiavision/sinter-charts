@@ -19,11 +19,11 @@
     <template data-sn-if="plot.kind === 'scatter' && spot"><circle class="ring" data-sn-attr="{ cx: x + '%', cy: y + '%', r: (spot ? spot.r : 0) + 2 }"></circle></template>
     <svg class="box" data-sn-attr="{ x: x.toFixed(2) + '%', y: y.toFixed(2) + '%' }">
       <rect class="card" rx="4" data-sn-attr="{ x: left, y: top, width: plot.tipWidth, height: 30 + plot.labels.length * 18 }"></rect>
-      <text class="strong" data-sn-attr="{ x: left + 10, y: top + 20 }" data-sn-text="plot.cells[row]"></text>
+      <text class="strong" data-sn-attr="{ x: left + 10, y: top + 20 }" data-sn-text="plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row]"></text>
       <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><g data-sn-let="{ v: plot.cells[row + 1 + k] }">
         <rect width="10" height="3" data-sn-attr="{ x: left + 10, y: top + 35 + k * 18, fill: 'var(--s' + (spot ? spot.k : k) + ', gray)' }"></rect>
-        <text class="strong" data-sn-attr="{ x: left + 26, y: top + 40 + k * 18 }" data-sn-text="v === null ? '–' : String(Number(Number(v).toFixed(plot.digits))).replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',')"></text>
-        <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 10, y: top + 40 + k * 18 }" data-sn-text="spot && spot.text ? spot.text : l"></text>
+        <text class="strong" data-sn-attr="{ x: left + 26, y: top + 40 + k * 18 }" data-sn-text="v === null ? '–' : number(v, { maximumFractionDigits: plot.digits })"></text>
+        <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 10, y: top + 40 + k * 18 }" data-sn-text="spot && spot.share !== null ? (spot.share < 0.01 ? '<' : '') + number(spot.share < 0.01 ? 0.01 : spot.share, { style: 'percent' }) : l"></text>
       </g></template>
     </svg>
   </svg>

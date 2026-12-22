@@ -183,6 +183,26 @@ test('a chart without rows shows its empty slot, and its texts can be translated
   },
 ));
 
+test("numbers and dates are in the page's language, at build time and in the browser", async () => {
+  for (const name of ['index', 'live']) await app(
+    { 'index.html': readFileSync(join(PKG, `fixtures/${name}.html`), 'utf8').replace('<html lang="en">', '<html lang="de">') },
+    async (dist, files) => {
+      if (name === 'index') expect(files.filter((f) => f.endsWith('.js'))).toEqual([]);
+      const { page: open, close } = await serve(dist);
+      try {
+        const page = await open(), texts = (label: string, css: string) => page.locator('figure', { has: page.locator(`figcaption:text-is("${label}")`) }).locator(css).allTextContents();
+        await expect.poll(() => texts('Line', '.y')).toEqual(['0', '5.000', '10.000', '15.000']);
+        expect(await texts('Time axis: build time', '.x')).toEqual(['01.12.25', '2026', '01.02.26', '01.03.26']);
+        expect((await texts('Doughnut', 'li b')).slice(0, 2)).toEqual(['48\u00a0%', '27\u00a0%']);
+        expect(await texts('Doughnut', '.total')).toEqual(['85.230']);
+        const box = (await page.locator('.over').nth(10).boundingBox())!;
+        await page.mouse.move(box.x + box.width * 0.43, box.y + 50);
+        await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.tip')].filter((t) => getComputedStyle(t).visibility === 'visible').map((t) => t.querySelector('text')!.textContent))).toEqual(['19.12.2025']);
+      } finally { await close(); }
+    },
+  );
+});
+
 test('a missing value is a gap in a line, not a zero', () => {
   const p = line([{ t: 'a', v: 1 }, { t: 'b', v: null }, { t: 'c', v: 3 }, { t: 'd', v: 4 }], { x: 't', y: 'v' });
   expect(p.series[0]!.path).toBe('M0 75M66.67 25L100 0');
@@ -200,13 +220,13 @@ test('a long line keeps every peak, both ends and its gaps, in few points', () =
 
 test('negative bars hang from zero, inside the axis', () => {
   const p = bar([{ t: 'a', v: 10 }, { t: 'b', v: -10 }], { x: 't', y: 'v' });
-  expect(p.yTicks.map((t) => t.text)).toEqual(['-10', '-5', '0', '5', '10']);
+  expect(p.yTicks.map((t) => t.value)).toEqual([-10, -5, 0, 5, 10]);
   expect(p.series[0]!.bars.map((b) => [b.y, b.h])).toEqual([[0, 50], [50, 50]]);
 });
 
 test('stacked series start where the one before ends, negative bars below zero', () => {
   const rows = [{ t: 'a', v: 10, w: 10 }, { t: 'b', v: -5, w: 15 }, { t: 'c', v: null, w: 20 }], o = { x: 't', y: ['v', 'w'], stacked: true } as const;
-  expect(bar(rows, o).yTicks.map((t) => t.text)).toEqual(['-10', '0', '10', '20']);
+  expect(bar(rows, o).yTicks.map((t) => t.value)).toEqual([-10, 0, 10, 20]);
   expect(bar(rows, o).series.map((s) => s.bars.map((b) => [b.y, b.h]))).toEqual([[[33.33, 33.34], [66.67, 16.66]], [[0, 33.33], [16.67, 50], [0, 66.67]]]);
   const up = area([{ t: 'a', v: 1, w: 3 }, { t: 'b', v: null, w: 2 }], o);
   expect(up.series.map((s) => s.area)).toEqual(['M0 75L100 100V100H0Z', 'M0 0L100 50V100H0Z']);
@@ -220,21 +240,21 @@ test('horizontal bars run from the left, the first row on top, their long names 
   const p = bar([{ t: 'a very long name of a thing', v: 10 }, { t: 'b', v: 5 }], { x: 't', y: 'v', horizontal: true });
   expect(p.series[0]!.bars.map((b) => [b.x, b.w])).toEqual([[0, 100], [0, 50]]);
   expect(p.series[0]!.bars[0]!.y).toBeLessThan(p.series[0]!.bars[1]!.y);
-  expect([p.yTicks[0]!.text, p.gutter]).toEqual(['a very long name o…', 9]);
+  expect([p.yTicks[0]!.value, p.gutter]).toEqual(['a very long name o…', 9]);
 });
 
 test('a pie is whole: one slice, empty and negative values left out, the smallest of many in "Other"', () => {
-  expect(pie([{ t: 'a', v: 3 }, { t: 'b', v: 0 }, { t: 'c', v: null }, { t: 'd', v: -1 }], { x: 't', y: 'v' }).series).toMatchObject([{ label: 'a', text: '100%', path: 'M50 0A50 50 0 0 1 50 100A50 50 0 0 1 50 0L50 50Z' }]);
+  expect(pie([{ t: 'a', v: 3 }, { t: 'b', v: 0 }, { t: 'c', v: null }, { t: 'd', v: -1 }], { x: 't', y: 'v' }).series).toMatchObject([{ label: 'a', share: 1, path: 'M50 0A50 50 0 0 1 50 100A50 50 0 0 1 50 0L50 50Z' }]);
   const p = doughnut(Array.from({ length: 20 }, (_, i) => ({ t: 'n' + i, v: 20 - i })), { x: 't', y: 'v' });
   expect(p.series.map((s) => s.label)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'Other']);
   expect(pie(Array.from({ length: 9 }, (_, i) => ({ t: 'n' + i, v: 9 - i })), { x: 't', y: 'v', other: 'Rest' }).series.at(-1)!.label).toBe('Rest');
-  expect([p.total, p.spots.at(-1)!.end, p.cells[p.spots.at(-1)!.row * 2 + 1], p.n]).toEqual(['210', 1, 91, 20]);
+  expect([p.total, p.spots.at(-1)!.end, p.cells[p.spots.at(-1)!.row * 2 + 1], p.n]).toEqual([210, 1, 91, 20]);
 });
 
 test('scatter axes fit the points, points without a value are left out, and an area shows a size', () => {
   const rows = [{ x: 100, y: 1, s: 4, g: 'a' }, { x: 104, y: 3, s: 1, g: 'b' }, { x: null, y: 2, s: 1, g: 'a' }];
   const p = scatter(rows, { x: 'x', y: 'y', by: 'g' });
-  expect([p.xTicks.map((t) => t.text), p.yTicks.map((t) => t.text)]).toEqual([['100', '101', '102', '103', '104'], ['1', '1.5', '2', '2.5', '3']]);
+  expect([p.xTicks.map((t) => t.value), p.yTicks.map((t) => t.value)]).toEqual([[100, 101, 102, 103, 104], [1, 1.5, 2, 2.5, 3]]);
   expect(p.series.map((s) => [s.label, s.path])).toEqual([['a', 'M0 100h0'], ['b', 'M100 0h0']]);
   expect(scatter(rows, { x: 'x', y: 'y', size: 's' }).spots.map((s) => s.r)).toEqual([22, 11]);
 });
@@ -244,7 +264,7 @@ test('dates are those of Date', () => {
     const d = new Date(t), iso = d.toISOString();
     if (!/^\d{4}/.test(iso) || iso < '0100') continue;
     expect(timeOf(iso)).toBe(t);
-    expect(dateFormat([0])(t)).toBe(`${d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()}, ${d.getUTCFullYear()}`);
+    expect(dateFormat([0])(t)).toBe(iso.slice(0, 10));
   }
   for (const s of ['2024-02-29', '2026-12', '2026-12-03T10:30Z', '2026-12-03T10:30:15.250+05:30', '2026-01-01T00:00:00-03:00']) expect(timeOf(s)).toBe(Date.parse(s));
   expect(timeOf(new Date(5))).toBe(5);
@@ -252,7 +272,7 @@ test('dates are those of Date', () => {
 });
 
 test('a time axis has round times, at most six', () => {
-  const texts = (a: string, b: string) => timeTicks(timeOf(a)!, timeOf(b)!, 6).map((t) => t.text);
+  const texts = (a: string, b: string) => timeTicks(timeOf(a)!, timeOf(b)!, 6).map((t) => t.value);
   expect(texts('2026-12-03T09:10', '2026-12-03T13:20')).toEqual(['10:00', '11:00', '12:00', '13:00']);
   expect(texts('2026-12-03T09:00', '2026-12-05T09:00')).toEqual(['12:00', 'Dec 4', '12:00', 'Dec 5']);
   expect(texts('2026-12-03', '2026-12-31')).toEqual(['Dec 7', 'Dec 14', 'Dec 21', 'Dec 28']);
@@ -264,7 +284,7 @@ test('a time axis has round times, at most six', () => {
 
 test('rows on a time axis are as far apart as their times, sorted, those without a time left out', () => {
   const p = line([{ t: '2026-01-11', v: 4 }, { t: '2026-01-01', v: 0 }, { t: 'soon', v: 9 }, { t: '2026-01-02', v: 4 }], { x: 't', y: 'v', time: true });
-  expect([p.series[0]!.path, p.places, p.cells]).toEqual(['M0 100L10 0L100 0', [0, 10, 100], ['Jan 1, 2026', 0, 'Jan 2, 2026', 4, 'Jan 11, 2026', 4]]);
+  expect([p.series[0]!.path, p.places, p.cells]).toEqual(['M0 100L10 0L100 0', [0, 10, 100], ['2026-01-01', 0, '2026-01-02', 4, '2026-01-11', 4]]);
 });
 
 test('a line over bars takes no place beside them and is not stacked', () => {
@@ -277,7 +297,7 @@ test('a line over bars takes no place beside them and is not stacked', () => {
 });
 
 test('small numbers keep their digits', () => {
-  expect(line([{ t: 'a', v: 0.0012 }, { t: 'b', v: 0.004 }], { x: 't', y: 'v' }).yTicks.map((t) => t.text)).toEqual(['0', '0.001', '0.002', '0.003', '0.004']);
+  expect(line([{ t: 'a', v: 0.0012 }, { t: 'b', v: 0.004 }], { x: 't', y: 'v' }).yTicks.map((t) => t.value)).toEqual([0, 0.001, 0.002, 0.003, 0.004]);
 });
 
 test('no rows, equal rows and one row lay out without NaN', () => {
@@ -285,6 +305,6 @@ test('no rows, equal rows and one row lay out without NaN', () => {
     const o = { x: 't', y: 'v' } as const, all = [line, area, bar, pie, doughnut].map((f) => f<{ t: string; v: number }>(rows, o));
     all.push(area<{ t: string; v: number }>(rows, { ...o, stacked: true }), bar<{ t: string; v: number }>(rows, { ...o, stacked: true, horizontal: true }), scatter<{ t: string; v: number }>(rows, { x: 'v', y: 'v', size: 'v' }));
     all.push(line<{ t: string; v: number }>(rows, { ...o, time: true }), line<{ t: string; v: number }>(rows?.map((r) => ({ ...r, t: '2026-01-01' })), { ...o, time: true }));
-    for (const p of all) expect(JSON.stringify(p)).not.toMatch(/NaN|Infinity|null/);
+    for (const p of all) expect(JSON.stringify({ ...p, total: 0, series: p.series.map((s) => ({ ...s, share: 0 })), spots: p.spots.map((s) => ({ ...s, share: 0 })) })).not.toMatch(/NaN|Infinity|null/);
   }
 });

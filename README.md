@@ -37,6 +37,9 @@ export * as charts from '@tiaforge-ui/sinter-charts';
 - `time: true`: `x` is an ISO date or time, or milliseconds. Rows are sorted and as far apart as their times, the labels
   are round dates, and rows without a valid time are left out. Times are shown in UTC, the same in the build and in every
   browser; one without an offset is taken as UTC.
+- Numbers and dates are in the page's language, through sinter's `number()` and `date()`. Give the page a `<html lang>`:
+  without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
+  about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
 - Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines.
 - Each call lays a chart out: a pure function (`sinter/plot.ts`), so it folds at build time. The fields are typed by the
   rows: a misspelled one, or a text where a number belongs, is `SN208`.
@@ -67,10 +70,10 @@ measures them. Medians of 5 loads in Chromium with a 412px viewport, 1.6 Mbit/s,
 | Two charts on a page | sinter-charts | Chart.js |
 | --- | --- | --- |
 | Data from a file: JavaScript, gzip | 0 kB | 80 kB |
-| Data from a file: charts on screen | 0.43 s | 1.13 s |
-| Data from an API: JavaScript, gzip | 30 kB | 80 kB |
-| Data from an API: charts on screen | 0.87 s | 1.02 s |
-| API data embedded by the server: charts on screen | 0.52 s | 1.09 s |
+| Data from a file: charts on screen | 0.44 s | 1.13 s |
+| Data from an API: JavaScript, gzip | 34 kB | 80 kB |
+| Data from an API: charts on screen | 0.95 s | 1.02 s |
+| API data embedded by the server: charts on screen | 0.57 s | 1.09 s |
 
 Of the 80 kB, about 63 are Chart.js; the rest is sinter's runtime. That is with lines and bars alone; built with the
 page of the other types it is 87 kB. sinter-charts always has all types.
@@ -118,7 +121,7 @@ points the dots are small squares, which halves it.
 - Tooltips are pointer only; the table is what a keyboard or a screen reader has.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
 - A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; Chart.js: 0).
-- No logarithmic scale, radar charts, locale number or date formats, time zones or more than eight series colors.
+- No logarithmic scale, radar charts, time zones or more than eight series colors.
 - Bars and points have no time axis: bars are evenly spaced.
 - 10,000 rows on a time axis take about 8 ms more per update than evenly spaced ones.
 
