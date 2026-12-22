@@ -1,70 +1,176 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
-import type { Bar, Kind, Options, Plot, Tick } from './sinter.types.js';
+import type { AreaOptions, Bar, BarOptions, Cells, Field, Options, PieOptions, Plot, ScatterOptions, Series, Spot, Tick } from './sinter.types.js';
 
-const X_LABELS = 6;
+type Rows<T> = readonly T[] | null | undefined;
+const X_LABELS = 6, Y_LABELS = 12;
 /** How many columns a long line is drawn in. */
 const COLUMNS = 1000;
+/** A pie's slices, "Other" included: as many as there are colors. */
+const SLICES = 8;
+const BUBBLE = 22;
 
 const pct = (n: number) => Math.round(n * 100) / 100;
 const number = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const keyOf = <T extends object>(f: Field<T>) => (typeof f === 'object' ? f.key : f);
+const labelOf = <T extends object>(f: Field<T>) => String(typeof f === 'object' ? f.label ?? f.key : f);
 
 /** `charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] })` */
-export function line<T extends object>(rows: readonly T[] | null | undefined, options: Options<T>): Plot { return prepare(rows, options, 'line'); }
+export function line<T extends object>(rows: Rows<T>, options: Options<T>): Plot { return axes(rows, options, 'line', {}); }
 
-/** The same as bars, grouped when `y` lists several fields. */
-export function bar<T extends object>(rows: readonly T[] | null | undefined, options: Options<T>): Plot { return prepare(rows, options, 'bar'); }
+/** A line filled down to zero; `stacked` puts each series on top of the one before. */
+export function area<T extends object>(rows: Rows<T>, options: AreaOptions<T>): Plot { return axes(rows, options, 'line', { filled: true, stacked: options.stacked }); }
 
-// Rows may be changed in place, so the fields the chart reads are copied out of them.
-function prepare<T extends object>(rows: readonly T[] | null | undefined, { x, y }: Options<T>, kind: Kind): Plot {
-  const series = (Array.isArray(y) ? y : [y]).map((s) => (typeof s === 'object' ? s : { key: s, label: s }));
-  const cells: (string | number | null)[] = [];
-  for (const r of rows ?? []) {
-    cells.push(String(r[x as keyof T] ?? ''));
-    for (const s of series) cells.push(number(r[s.key as keyof T]));
-  }
-  return layout(cells, series.map((s) => String(s.label ?? s.key)), kind);
+/** Bars, side by side when `y` lists several fields, or `stacked`; `horizontal` ones have room for long names. */
+export function bar<T extends object>(rows: Rows<T>, options: BarOptions<T>): Plot { return axes(rows, options, 'bar', options); }
+
+/** `charts.pie(browsers, { x: 'name', y: 'visits' })`: past eight slices, the smallest are one, "Other" */
+export function pie<T extends object>(rows: Rows<T>, options: PieOptions<T>): Plot { return round(rows, options, 0); }
+
+/** A pie with the total in its middle. */
+export function doughnut<T extends object>(rows: Rows<T>, options: PieOptions<T>): Plot { return round(rows, options, 31); }
+
+/** The fields a chart reads, copied out of the rows, which may be changed in place. */
+function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unknown, fields: readonly Field<T>[]): (string | number | null)[] {
+  const cells: (string | number | null)[] = [], keys = fields.map(keyOf);
+  (rows ?? []).forEach((r, i) => {
+    cells.push(String(title(r, i) ?? ''));
+    for (const key of keys) cells.push(number(r[key]));
+  });
+  return cells;
 }
 
-function layout(cells: readonly (string | number | null)[], labels: readonly string[], kind: Kind): Plot {
+const series = (label: string, more: Partial<Series> = {}): Series => ({ label, text: '', path: '', area: '', bars: [], ...more });
+
+/** What all charts have; the tooltip is as wide as its longest line at 12px, about 7px a character: no text is measured. */
+function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly string[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
+  const width = labels.length + 1;
+  return {
+    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], spots: [], total: '', low: 0, high: 1,
+    cells, labels, digits,
+    tipWidth: 40 + 7 * Math.max(longest(cells.filter((_, i) => i % width === 0)), longest(labels) + longest(values) + digits + 1),
+    ...more,
+  };
+}
+
+function axes<T extends object>(rows: Rows<T>, { x, y }: Options<T>, kind: 'line' | 'bar', { stacked = false, horizontal = false, filled = false }: { stacked?: boolean; horizontal?: boolean; filled?: boolean }): Plot {
+  const fields = (Array.isArray(y) ? y : [y]) as readonly Field<T>[], labels = fields.map(labelOf);
+  const cells = read(rows, (r) => r[x], fields);
   const width = labels.length + 1, n = cells.length / width;
-  const value = (i: number, k: number) => cells[i * width + 1 + k] as number | null;
+
+  // where each value ends on the axis: the value itself, or what it adds up to
+  const ends = stacked ? cells.slice() : cells;
+  if (stacked) for (let i = 0; i < n; i++) {
+    let up = 0, down = 0;
+    for (let k = 1; k < width; k++) {
+      const v = Number(cells[i * width + k]);
+      ends[i * width + k] = kind === 'bar' && v < 0 ? down += v : up += v;
+    }
+  }
+  const end = (i: number, k: number) => ends[i * width + 1 + k] as number | null;
 
   let min = 0, max = 0;
   for (let i = 0; i < n; i++) for (let k = 0; k < labels.length; k++) {
-    const v = value(i, k);
+    const v = end(i, k);
     if (v !== null) { if (v < min) min = v; if (v > max) max = v; }
   }
-  const step = niceStep((max - min) / 4 || 1);
-  const low = Math.floor(min / step) * step, high = Math.ceil(max / step) * step || step;
-  const Y = (v: number) => pct(100 - ((v - low) / (high - low)) * 100);
+  const { low, high, digits, ticks, at } = axis(min, max);
+  const Y = (v: number) => pct(100 - at(v)), zero = Y(0);
   // lines run from edge to edge, bars sit in the middle of their slot
   const X = (i: number) => pct(kind === 'bar' ? ((i + 0.5) * 100) / n : n > 1 ? (i / (n - 1)) * 100 : 50);
-  const slot = n ? 100 / n : 100;
+  const slot = 100 / n, group = slot * 0.7, one = stacked ? group : group / labels.length;
 
-  const zero = Y(0), group = slot * 0.7, one = group / labels.length;
-  const every = Math.max(1, Math.ceil(n / X_LABELS));
+  const every = Math.max(1, Math.ceil(n / (horizontal ? Y_LABELS : X_LABELS)));
+  const names: Tick[] = Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), text: cells[j * every * width] as string, line: false }));
+  const values = n ? ticks : [];
+  const yTicks = horizontal ? names.map((t) => ({ ...t, text: t.text.length > 19 ? t.text.slice(0, 18) + '…' : t.text })) : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
 
-  const yTicks: Tick[] = [];
-  if (n) for (let i = 0, count = Math.round((high - low) / step); i <= count; i++) yTicks.push({ at: Y(low + i * step), text: format(low + i * step) });
-
-  return {
-    kind,
+  return plot(cells, labels, digits, values.map((t) => t.text), {
+    kind, n, stacked, horizontal, low, high, yTicks,
     dense: n > COLUMNS / 2,
+    gutter: gutter(yTicks),
+    xTicks: horizontal ? values : names,
     series: labels.map((label, k) => {
-      const bars: Bar[] = [];
-      if (kind === 'line') return { label, path: pathOf(n, (i) => value(i, k), X, Y), bars };
-      for (let i = 0; i < n; i++) {
-        const v = value(i, k);
-        if (v !== null) bars.push({ x: pct(i * slot + (slot - group) / 2 + k * one + one * 0.04), w: pct(one * 0.92), y: Math.min(Y(v), zero), h: pct(Math.abs(Y(v) - zero)) });
+      if (kind === 'line') {
+        const path = pathOf(n, (i) => end(i, k), X, Y);
+        return series(label, { path, area: filled ? path.replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
       }
-      return { label, path: '', bars };
+      const bars: Bar[] = [];
+      for (let i = 0; i < n; i++) {
+        const v = cells[i * width + 1 + k] as number | null;
+        if (v === null) continue;
+        const to = Y(end(i, k)!), from = stacked ? Y(end(i, k)! - v) : zero;
+        const across = pct(i * slot + (slot - group) / 2 + (stacked ? 0 : k * one) + one * 0.04), thick = pct(one * 0.92), long = pct(Math.abs(to - from));
+        bars.push(horizontal ? { x: pct(100 - Math.max(to, from)), y: across, w: long, h: thick } : { x: across, y: Math.min(to, from), w: thick, h: long });
+      }
+      return series(label, { bars });
     }),
-    yTicks,
-    xTicks: Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), text: cells[j * every * width] as string })),
-    n, cells, labels, low, high,
-    tipWidth: 40 + 7 * Math.max(longest(cells.filter((_, i) => i % width === 0)), longest(labels) + longest(yTicks.map((t) => t.text)) + 3),
-  };
+  });
+}
+
+function round<T extends object>(rows: Rows<T>, { x, y }: PieOptions<T>, hole: number): Plot {
+  const cells = read(rows, (r) => r[x], [y]), n = cells.length / 2;
+  const value = (row: number) => Math.max(0, Number(cells[row * 2 + 1]));
+  let slices = Array.from({ length: n }, (_, row) => row).filter((row) => value(row) > 0);
+  const total = slices.reduce((sum, row) => sum + value(row), 0);
+  if (slices.length > SLICES) {
+    const big = new Set(slices.toSorted((a, b) => value(b) - value(a)).slice(0, SLICES - 1));
+    cells.push('Other', slices.reduce((sum, row) => (big.has(row) ? sum : sum + value(row)), 0));
+    slices = [...slices.filter((row) => big.has(row)), n];
+  }
+  const { digits } = axis(0, total);
+  // a place on the circle, `turn` clockwise from the top
+  const on = (turn: number, r: number) => [pct(50 + r * Math.sin(turn * 2 * Math.PI)), pct(50 - r * Math.cos(turn * 2 * Math.PI))] as const;
+  let start = 0;
+  const spots: Spot[] = [], drawn = slices.map((row, k) => {
+    const end = k === slices.length - 1 ? 1 : start + value(row) / total, half = (start + end) / 2;
+    const [sx, sy] = on(half, hole ? 40 : 30), share = (value(row) / total) * 100, text = share < 1 ? '<1%' : Math.round(share) + '%';
+    spots.push({ x: sx, y: sy, r: 0, k, row, end, text });
+    // in two halves, so that no arc is longer than half a turn, a lone slice's neither
+    const arc = (r: number, to: readonly number[], way: 0 | 1) => to.map((t) => `A${r} ${r} 0 0 ${way} ${on(t, r).join(' ')}`).join('');
+    const path = `M${on(start, 50).join(' ')}${arc(50, [half, end], 1)}L${on(end, hole).join(' ')}${hole ? arc(hole, [half, start], 0) : ''}Z`;
+    start = end;
+    return series(cells[row * 2] as string, { text, path });
+  });
+  return plot(cells, [labelOf(y)], digits, [format(total, digits)], { kind: 'pie', n, series: drawn, spots, total: hole && n ? format(total, digits) : '' });
+}
+
+/** `charts.scatter(people, { x: 'height', y: 'weight', by: 'team' })`; with `size`, a bubble chart */
+export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title }: ScatterOptions<T>): Plot {
+  const fields = size ? [x, y, size] : [x, y], width = fields.length + 1;
+  const cells = read(rows, (r, i) => (title ? r[title] : by ? r[by] : `#${i + 1}`), fields), n = cells.length / width;
+  const groups = new Map<string, number>();
+  const points: { row: number; k: number; x: number; y: number; size: number }[] = [];
+  let left = Infinity, right = -Infinity, min = Infinity, max = -Infinity, largest = 0;
+  for (let row = 0; row < n; row++) {
+    const [px, py, s = 0] = cells.slice(row * width + 1, (row + 1) * width) as (number | null)[];
+    if (px == null || py == null || s === null) continue;
+    const name = by ? String(rows![row]![by] ?? '') : labelOf(y);
+    if (!groups.has(name)) groups.set(name, groups.size);
+    points.push({ row, k: groups.get(name)!, x: px, y: py, size: s });
+    left = Math.min(left, px); right = Math.max(right, px); min = Math.min(min, py); max = Math.max(max, py); largest = Math.max(largest, s);
+  }
+  const any = points.length > 0, h = any ? axis(left, right) : axis(0, 1), v = any ? axis(min, max) : axis(0, 1);
+  const spots = points.map((p): Spot => ({ x: pct(h.at(p.x)), y: pct(100 - v.at(p.y)), r: size ? Math.max(2, pct(BUBBLE * Math.sqrt(Math.max(0, p.size) / (largest || 1)))) : 4, k: p.k, row: p.row, end: 0, text: '' }));
+  // small bubbles on top of large ones
+  if (size) spots.sort((a, b) => b.r - a.r);
+  // a group's points are one path, of stretches with no length: their round ends are the dots
+  const paths = Array.from(groups, () => '');
+  if (!size) for (const s of spots) paths[s.k] += `M${s.x} ${s.y}h0`;
+  const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
+  return plot(cells, fields.map(labelOf), Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.text).concat(format(largest, 2)), {
+    kind: 'scatter', n, spots, dense: n > COLUMNS * 2, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks),
+    series: Array.from(groups.keys(), (label, k) => series(label, { path: paths[k]! })),
+  });
+}
+
+/** An axis with round steps around these values; `at` is a value's place on it, from 0 to 100. */
+function axis(min: number, max: number) {
+  const step = niceStep((max - min) / 4 || Math.abs(max) / 4 || 1);
+  const low = Math.floor(min / step) * step, high = Math.max(Math.ceil(max / step) * step, low + step);
+  const digits = Math.min(20, Math.max(2, 1 - Math.floor(Math.log10(step)))), at = (v: number) => ((v - low) / (high - low)) * 100;
+  const ticks: Tick[] = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => ({ at: pct(at(low + i * step)), text: format(low + i * step, digits), line: true }));
+  return { low, high, digits, ticks, at };
 }
 
 /**
@@ -89,8 +195,8 @@ function pathOf(n: number, value: (i: number) => number | null, X: (i: number) =
   return path;
 }
 
-/** no text measuring without a browser: a width that fits the longest line at 12px, about 7px a character */
 const longest = (texts: readonly unknown[]) => texts.reduce<number>((n, t) => Math.max(n, String(t).length), 0);
+const gutter = (ticks: readonly Tick[]) => { const n = longest(ticks.map((t) => t.text)); return n < 8 ? 3.5 : n < 13 ? 6 : 9; };
 
 /** 1, 2, 2.5 or 5 times a power of ten */
 function niceStep(raw: number): number {
@@ -100,4 +206,4 @@ function niceStep(raw: number): number {
 }
 
 /** 12,500 and 0.25, as in <chart-tip> and <chart-table>: without Intl, which the build does not run */
-const format = (v: number) => String(Number(v.toFixed(2))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const format = (v: number, digits: number) => String(Number(v.toFixed(digits))).replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',');

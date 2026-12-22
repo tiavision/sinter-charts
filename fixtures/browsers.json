@@ -1,0 +1,12 @@
+[
+  { "name": "Chrome", "visits": 41200 },
+  { "name": "Safari", "visits": 22900 },
+  { "name": "Edge", "visits": 7400 },
+  { "name": "Firefox", "visits": 5100 },
+  { "name": "Samsung Internet", "visits": 3600 },
+  { "name": "Opera", "visits": 2300 },
+  { "name": "Brave", "visits": 1400 },
+  { "name": "Vivaldi", "visits": 620 },
+  { "name": "DuckDuckGo", "visits": 410 },
+  { "name": "Other browsers without a name", "visits": 300 }
+]

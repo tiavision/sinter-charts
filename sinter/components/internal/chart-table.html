@@ -1,7 +1,7 @@
 <template data-sn-props="{ plot: Plot }">
   <table data-sn-let="{ width: plot.labels.length + 1 }">
     <thead><tr><td></td><template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><th data-sn-text="l"></th></template></tr></thead>
-    <tbody><template data-sn-for="i in Array.from({ length: plot.n }, (_, i) => i)" data-sn-key="i"><tr><th scope="row" data-sn-text="plot.cells[i * width]"></th><template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><td data-sn-let="{ v: plot.cells[i * width + 1 + k] }" data-sn-text="v === null ? '–' : String(Number(Number(v).toFixed(2))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')"></td></template></tr></template></tbody>
+    <tbody><template data-sn-for="i in Array.from({ length: plot.n }, (_, i) => i)" data-sn-key="i"><tr><th scope="row" data-sn-text="plot.cells[i * width]"></th><template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><td data-sn-let="{ v: plot.cells[i * width + 1 + k] }" data-sn-text="v === null ? '–' : String(Number(Number(v).toFixed(plot.digits))).replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',')"></td></template></tr></template></tbody>
   </table>
 </template>
 

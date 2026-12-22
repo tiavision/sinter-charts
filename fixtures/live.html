@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>sinter-charts, live</title>
+  <style>:root { color-scheme: light dark; font-family: system-ui, sans-serif } main { max-width: 76rem; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)) }</style>
+</head>
+<body>
+  <!-- the same charts over an API: drawn in the browser -->
+  <sn-resource name="visits" src="/api/visits" type="Month[]"></sn-resource>
+  <sn-resource name="browsers" src="/api/browsers" type="Browser[]"></sn-resource>
+  <sn-resource name="pages" src="/api/pages" type="Page[]"></sn-resource>
+  <main>
+    <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] }), label: 'Line' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: 'signups' }), label: 'Bars' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.area(visits, { x: 'month', y: 'visits' }), label: 'Area' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.area(visits, { x: 'month', y: ['visits', 'signups'], stacked: true }), label: 'Stacked area' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: ['visits', 'signups'], stacked: true }), label: 'Stacked bars' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.bar(browsers, { x: 'name', y: 'visits', horizontal: true }), label: 'Horizontal bars' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.pie(browsers, { x: 'name', y: 'visits' }), label: 'Pie' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.doughnut(browsers, { x: 'name', y: 'visits' }), label: 'Doughnut' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.scatter(pages, { x: 'size', y: 'time', by: 'team', title: 'page' }), label: 'Scatter: load time by page size' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.scatter(pages, { x: 'size', y: 'time', size: 'visits', by: 'team', title: 'page' }), label: 'Bubbles: with visits' }"></chart-plot>
+  </main>
+</body>
+</html>

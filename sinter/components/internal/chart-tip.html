@@ -1,17 +1,29 @@
-<!-- Row `i`'s crosshair, dots and tooltip, inside an <svg> that covers the plot. -->
+<!--
+  The tooltip of row `i` (of a pie or a scatter chart: of spot `i`), in an <svg> that covers the plot. It is beside the
+  row's place (x, y), on the side with more room.
+-->
 <template data-sn-props="{ plot: Plot; i: number }">
-  <svg class="tip" data-sn-let="{ row: i * (plot.labels.length + 1), at: plot.kind === 'bar' ? (i + 0.5) * 100 / plot.n : plot.n > 1 ? i * 100 / (plot.n - 1) : 50, left: at > 50 ? -plot.tipWidth - 10 : 10 }">
+  <svg class="tip" data-sn-let="{
+    spot: plot.spots.length ? plot.spots[i] : null,
+    row: (spot ? spot.row : i) * (plot.labels.length + 1),
+    at: plot.kind === 'bar' ? (i + 0.5) * 100 / plot.n : plot.n > 1 ? i * 100 / (plot.n - 1) : 50,
+    x: spot ? spot.x : plot.horizontal ? 50 : at,
+    y: spot ? spot.y : plot.horizontal ? at : 0,
+    left: x > 50 ? -plot.tipWidth - 10 : 10,
+    top: y > 50 ? -30 - plot.labels.length * 18 : 0
+  }">
     <template data-sn-if="plot.kind === 'line'"><g>
       <line y1="0" y2="100%" data-sn-attr="{ x1: at.toFixed(2) + '%', x2: at.toFixed(2) + '%' }"></line>
-      <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><circle r="4" data-sn-let="{ v: plot.cells[row + 1 + k] }" data-sn-attr="{ cx: at.toFixed(2) + '%', cy: (100 - (Number(v) - plot.low) / (plot.high - plot.low) * 100).toFixed(2) + '%', fill: 'var(--s' + k + ')', visibility: v === null ? 'hidden' : null }"></circle></template>
+      <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><circle r="4" data-sn-let="{ v: plot.cells[row + 1 + k], end: plot.stacked ? plot.cells.slice(row + 1, row + 2 + k).map(Number).reduce((sum, c) => sum + c, 0) : Number(v) }" data-sn-attr="{ cx: at.toFixed(2) + '%', cy: (100 - (end - plot.low) / (plot.high - plot.low) * 100).toFixed(2) + '%', fill: 'var(--s' + k + ', gray)', visibility: v === null ? 'hidden' : null }"></circle></template>
     </g></template>
-    <svg class="box" data-sn-attr="{ x: at.toFixed(2) + '%' }">
-      <rect class="card" y="0" rx="4" data-sn-attr="{ x: left, width: plot.tipWidth, height: 30 + plot.labels.length * 18 }"></rect>
-      <text class="strong" y="20" data-sn-attr="{ x: left + 10 }" data-sn-text="plot.cells[row]"></text>
+    <template data-sn-if="plot.kind === 'scatter' && spot"><circle class="ring" data-sn-attr="{ cx: x + '%', cy: y + '%', r: (spot ? spot.r : 0) + 2 }"></circle></template>
+    <svg class="box" data-sn-attr="{ x: x.toFixed(2) + '%', y: y.toFixed(2) + '%' }">
+      <rect class="card" rx="4" data-sn-attr="{ x: left, y: top, width: plot.tipWidth, height: 30 + plot.labels.length * 18 }"></rect>
+      <text class="strong" data-sn-attr="{ x: left + 10, y: top + 20 }" data-sn-text="plot.cells[row]"></text>
       <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><g data-sn-let="{ v: plot.cells[row + 1 + k] }">
-        <rect width="10" height="3" data-sn-attr="{ x: left + 10, y: 35 + k * 18, fill: 'var(--s' + k + ')' }"></rect>
-        <text class="strong" data-sn-attr="{ x: left + 26, y: 40 + k * 18 }" data-sn-text="v === null ? '–' : String(Number(Number(v).toFixed(2))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')"></text>
-        <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 10, y: 40 + k * 18 }" data-sn-text="l"></text>
+        <rect width="10" height="3" data-sn-attr="{ x: left + 10, y: top + 35 + k * 18, fill: 'var(--s' + (spot ? spot.k : k) + ', gray)' }"></rect>
+        <text class="strong" data-sn-attr="{ x: left + 26, y: top + 40 + k * 18 }" data-sn-text="v === null ? '–' : String(Number(Number(v).toFixed(plot.digits))).replace(/\B(?<!\.\d*)(?=(\d{3})+(?!\d))/g, ',')"></text>
+        <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 10, y: top + 40 + k * 18 }" data-sn-text="spot && spot.text ? spot.text : l"></text>
       </g></template>
     </svg>
   </svg>
@@ -21,6 +33,7 @@
   .tip, .box { overflow: visible; pointer-events: none; }
   line { stroke: currentColor; opacity: 0.4; }
   circle { stroke: var(--chart-surface, Canvas); stroke-width: 2px; }
+  .ring { fill: none; stroke: currentColor; }
   .card { fill: var(--chart-surface, Canvas); stroke: color-mix(in srgb, currentColor 25%, transparent); }
   text { fill: currentColor; }
   .strong { font-weight: 600; }

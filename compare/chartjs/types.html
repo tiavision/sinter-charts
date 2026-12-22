@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Chart.js types</title>
+  <style>:root { color-scheme: light dark; font-family: system-ui, sans-serif } main { max-width: 44rem; margin: 2rem auto; display: grid; gap: 2rem }</style>
+</head>
+<body data-sn-state="{ kind: 'bar', rows: dots(100, 0) }">
+  <main>
+    <template data-sn-for="n in [8, 100, 1000, 10000]"><button data-sn-on-click="rows = dots(n, seed())" data-sn-text="n"></button></template>
+    <template data-sn-for="k in ['bar', 'area', 'pie', 'scatter']"><button data-sn-on-click="kind = k" data-sn-text="k"></button></template>
+    <template data-sn-for="k in [kind]"><types-chart data-sn-with="{ rows, kind: k, label: k }"></types-chart></template>
+  </main>
+</body>
+</html>

@@ -2,13 +2,14 @@
      No `Math` here or in what it uses: sinter leaves an expression with it to the browser, and the page would need script. -->
 <template data-sn-props="{ plot: Plot }">
   <div data-sn-let="{ step: 100 / (plot.kind === 'bar' ? plot.n : plot.n - 1 || 1) }">
-    <template data-sn-if="plot.n && plot.n <= 200"><svg class="over" aria-hidden="true"><template data-sn-for="i in Array.from({ length: plot.n }, (_, i) => i)"><g class="band"><rect y="0" height="100%" fill="transparent" data-sn-attr="{ x: (plot.kind === 'bar' ? i * step : (i - 0.5) * step).toFixed(2) + '%', width: step.toFixed(2) + '%' }"></rect><g class="show"><chart-tip data-sn-with="{ plot, i }"></chart-tip></g></g></template></svg></template>
+    <template data-sn-if="plot.n && plot.n <= 200"><svg class="over" aria-hidden="true"><template data-sn-for="i in Array.from({ length: plot.kind === 'pie' || plot.kind === 'scatter' ? plot.spots.length : plot.n }, (_, i) => i)">
+      <g class="band"><template data-sn-if="plot.kind === 'pie'"><svg viewBox="0 0 100 100"><path fill="transparent" data-sn-attr="{ d: plot.series[i].path }"></path></svg></template><template data-sn-if="plot.kind === 'scatter'"><circle fill="transparent" data-sn-attr="{ cx: plot.spots[i].x + '%', cy: plot.spots[i].y + '%', r: plot.spots[i].r + 6 }"></circle></template><template data-sn-if="plot.kind === 'line' || plot.kind === 'bar'"><rect fill="transparent" data-sn-let="{ from: (plot.kind === 'bar' ? i * step : (i - 0.5) * step).toFixed(2) + '%', size: step.toFixed(2) + '%' }" data-sn-attr="{ x: plot.horizontal ? '0' : from, y: plot.horizontal ? from : '0', width: plot.horizontal ? '100%' : size, height: plot.horizontal ? size : '100%' }"></rect></template><g class="show"><chart-tip data-sn-with="{ plot, i }"></chart-tip></g></g></template></svg></template>
     <template data-sn-if="plot.n && plot.n <= 200"><details><summary>Show as table</summary><chart-table data-sn-with="{ plot }"></chart-table></details></template>
   </div>
 </template>
 
 <style>
-  .over { position: absolute; inset-block-start: 0.875rem; inset-inline-start: 3.5rem; overflow: visible; inline-size: calc(100% - 4.5rem); block-size: var(--chart-height, 14rem); font-size: 0.75rem; }
+  .over { position: absolute; inset-block-start: 0.875rem; inset-inline-start: var(--start); overflow: visible; inline-size: var(--wide); block-size: var(--chart-height, 14rem); font-size: 0.75rem; }
   .show { visibility: hidden; }
   .band:hover .show { visibility: visible; }
 </style>

@@ -1,1 +1,1 @@
-export { bar, line } from './plot.js';
+export { area, bar, doughnut, line, pie, scatter } from './plot.js';

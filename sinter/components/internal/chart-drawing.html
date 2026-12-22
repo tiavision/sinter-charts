@@ -1,25 +1,44 @@
 <!--
-  The axes, lines and bars. x and y are percentages of the <svg>, which SVG resolves itself, so the chart follows its
-  box with no script and its text keeps its size. A <path> takes no percentages: the lines are in an inner <svg>
-  stretched over the plot, their stroke kept at 2px (non-scaling-stroke). Rows are keyed by index: an update writes
-  attributes of the elements that are there.
+  The axes, lines, areas, bars, slices and points. x and y are percentages of the <svg>, which SVG resolves itself, so
+  the chart follows its box with no script and its text keeps its size. A <path> takes no percentages: paths are in an
+  inner <svg> stretched over the plot, their stroke in px (non-scaling-stroke). Rows are keyed by index: an update
+  writes attributes of the elements that are there.
 -->
 <template data-sn-props="{ plot: Plot; label: string }">
-  <svg class="plot" role="img" data-sn-attr="{ 'aria-label': label }">
-    <template data-sn-for="(t, i) in plot.yTicks" data-sn-key="i"><g><line x1="0" x2="100%" data-sn-attr="{ y1: t.at + '%', y2: t.at + '%' }"></line><text class="y" x="-8" dy="4" data-sn-attr="{ y: t.at + '%' }" data-sn-text="t.text"></text></g></template>
-    <template data-sn-for="(t, i) in plot.xTicks" data-sn-key="i"><text class="x" y="100%" dy="18" data-sn-attr="{ x: t.at + '%' }" data-sn-text="t.text"></text></template>
-    <template data-sn-if="plot.kind === 'bar'"><g><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><g data-sn-attr="{ fill: 'var(--s' + k + ')' }"><template data-sn-for="(b, i) in s.bars" data-sn-key="i"><rect class="bar" rx="2" data-sn-attr="{ x: b.x + '%', y: b.y + '%', width: b.w + '%', height: b.h + '%' }"></rect></template></g></template></g></template>
-    <template data-sn-else><svg class="lines" data-sn-class="{ dense: plot.dense }" viewBox="0 0 100 100" preserveAspectRatio="none"><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><path vector-effect="non-scaling-stroke" data-sn-attr="{ d: s.path, stroke: 'var(--s' + k + ')' }"></path></template></svg></template>
+  <svg class="plot" role="img" data-sn-class="{ dense: plot.dense }" data-sn-attr="{ 'aria-label': label }">
+    <template data-sn-for="(t, i) in plot.yTicks" data-sn-key="i"><g><template data-sn-if="t.line"><line x1="0" x2="100%" data-sn-attr="{ y1: t.at + '%', y2: t.at + '%' }"></line></template><text class="y" x="-8" dy="4" data-sn-attr="{ y: t.at + '%' }" data-sn-text="t.text"></text></g></template>
+    <template data-sn-for="(t, i) in plot.xTicks" data-sn-key="i"><g><template data-sn-if="t.line"><line y1="0" y2="100%" data-sn-attr="{ x1: t.at + '%', x2: t.at + '%' }"></line></template><text class="x" y="100%" dy="18" data-sn-attr="{ x: t.at + '%' }" data-sn-text="t.text"></text></g></template>
+    <template data-sn-if="plot.kind === 'bar'"><g data-sn-class="{ stacked: plot.stacked }"><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><g data-sn-attr="{ fill: 'var(--s' + k + ', gray)' }"><template data-sn-for="(b, i) in s.bars" data-sn-key="i"><rect class="bar" rx="2" data-sn-attr="{ x: b.x + '%', y: b.y + '%', width: b.w + '%', height: b.h + '%' }"></rect></template></g></template></g></template>
+    <template data-sn-if="plot.kind === 'line'"><svg class="lines" data-sn-class="{ stacked: plot.stacked }" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <!-- the last first: a stacked area goes down to zero, behind those below it -->
+      <template data-sn-for="(_, j) in plot.series" data-sn-key="j"><g data-sn-let="{ k: plot.series.length - 1 - j }"><template data-sn-if="plot.series[k].area"><path class="area" data-sn-attr="{ d: plot.series[k].area, fill: 'var(--s' + k + ', gray)' }"></path></template><path class="line" vector-effect="non-scaling-stroke" data-sn-attr="{ d: plot.series[k].path, stroke: 'var(--s' + k + ', gray)' }"></path></g></template>
+    </svg></template>
+    <template data-sn-if="plot.kind === 'pie'"><g><svg viewBox="0 0 100 100"><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><path class="slice" vector-effect="non-scaling-stroke" data-sn-attr="{ d: s.path, fill: 'var(--s' + k + ', gray)' }"></path></template></svg><text class="total" x="50%" y="50%" dy="7" data-sn-text="plot.total"></text></g></template>
+    <template data-sn-if="plot.kind === 'scatter'"><g>
+      <svg class="points" viewBox="0 0 100 100" preserveAspectRatio="none"><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><path vector-effect="non-scaling-stroke" data-sn-attr="{ d: s.path, stroke: 'var(--s' + k + ', gray)' }"></path></template></svg>
+      <template data-sn-if="plot.labels.length > 2"><g><template data-sn-for="(s, i) in plot.spots" data-sn-key="i"><circle data-sn-attr="{ cx: s.x + '%', cy: s.y + '%', r: s.r, fill: 'var(--s' + s.k + ', gray)', stroke: 'var(--s' + s.k + ', gray)' }"></circle></template></g></template>
+    </g></template>
   </svg>
 </template>
 
 <style>
-  .plot { display: block; overflow: visible; inline-size: calc(100% - 4.5rem); block-size: var(--chart-height, 14rem); margin: 0.875rem 1rem 1.75rem 3.5rem; font-size: 0.75rem; }
+  .plot { display: block; overflow: visible; inline-size: var(--wide); block-size: var(--chart-height, 14rem); margin: 0.875rem 0 1.75rem; margin-inline-start: var(--start); font-size: 0.75rem; }
+  svg svg { overflow: visible; }
   text { fill: currentColor; opacity: 0.7; }
   .y { text-anchor: end; }
-  .x { text-anchor: middle; }
+  .x, .total { text-anchor: middle; }
+  .total { font-size: 1.25rem; font-weight: 600; opacity: 1; }
   line { stroke: currentColor; opacity: 0.14; }
-  .lines { overflow: visible; }
-  path { fill: none; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
-  .dense path { stroke-linejoin: bevel; stroke-linecap: butt; }
+  .line { fill: none; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+  .dense .line { stroke-linejoin: bevel; stroke-linecap: butt; }
+  .area { opacity: 0.2; }
+  /* what touches is kept apart by a line in the color behind the chart */
+  .stacked .area { opacity: 1; }
+  .stacked .line, .slice { stroke: var(--chart-surface, Canvas); stroke-width: 1.5px; }
+  .stacked .bar { stroke: var(--chart-surface, Canvas); stroke-width: 1px; }
+  .points path { fill: none; stroke-width: 8px; stroke-linecap: round; opacity: 0.75; }
+  /* thousands of points: no round shapes to draw, and a layer of its own, so nothing around it is drawn again */
+  .dense { will-change: transform; }
+  .dense .points path { stroke-width: 5px; stroke-linecap: square; }
+  circle { fill-opacity: 0.55; }
 </style>
