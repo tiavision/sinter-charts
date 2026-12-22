@@ -2,3 +2,4 @@ dist/
 node_modules/
 sinter.components.d.ts
 out/
+dist-embed/

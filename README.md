@@ -266,41 +266,45 @@ charts.scatter(pages, {
 - Colors: `--chart-1` … `--chart-8`, `--chart-surface`; height: `--chart-height`. Past three groups in a scatter chart, some colors are hard to
   tell apart for color-blind readers.
 
-## Compared with Chart.js
+## Compared with uPlot and Chart.js
 
-`compare/` has the same pages twice: with this package, and with a Chart.js 4.6.3 component as
-[islands.md](https://github.com/tiaforge/sinter/blob/main/docs/islands.md) shows it, tree-shaken and with its animation off. `npm run compare` builds and
-measures them. Medians of 5 loads in Chromium with a 412px viewport, 1.6 Mbit/s, 150 ms latency, 4x CPU slowdown
-(2026-12-22):
+`compare/` has the same pages three times: with this package, with uPlot 1.6.32 and with Chart.js 4.6.3, each of the two in a component as
+[islands.md](https://github.com/tiaforge/sinter/blob/main/docs/islands.md) shows it; Chart.js is tree-shaken and has its
+animation off. `npm run compare` builds and measures them. Medians of 5 loads in Chromium with a 412px viewport,
+1.6 Mbit/s, 150 ms latency, 4x CPU slowdown (2026-12-22):
 
-| Two charts on a page | sinter-charts | Chart.js |
-| --- | --- | --- |
-| Data from a file: JavaScript, gzip | 0 kB | 80 kB |
-| Data from a file: charts on screen | 0.44 s | 1.13 s |
-| Data from an API: JavaScript, gzip | 34 kB | 80 kB |
-| Data from an API: charts on screen | 0.95 s | 1.02 s |
-| API data embedded by the server: charts on screen | 0.57 s | 1.09 s |
+| Two charts on a page | sinter-charts | uPlot | Chart.js |
+| --- | --- | --- | --- |
+| Data from a file: JavaScript, gzip | 0 kB | 38 kB | 87 kB |
+| Data from a file: charts on screen | 0.42 s | 0.77 s | 1.09 s |
+| Data from an API: JavaScript, gzip | 25 kB | 38 kB | 87 kB |
+| Data from an API: charts on screen | 0.72 s | 0.87 s | 1.20 s |
+| API data embedded by the server: charts on screen | 0.56 s | 0.76 s | 1.09 s |
 
-Of the 80 kB, about 63 are Chart.js; the rest is sinter's runtime. That is with lines and bars alone; built with the
-page of the other types it is 87 kB. sinter-charts always has all types.
+A chart is on screen once its data is drawn, not only its axes. The JavaScript includes sinter's runtime.
 
-Every point of a line replaced (desktop speed, medians of 60 updates). "Tuned" is Chart.js set up as its
+Every point of a line replaced (desktop speed, medians of 60 updates, of 30 for 100,000 points; making the new data is
+included, most of the time at 100,000). "Tuned" is Chart.js set up as its
 [performance guide](https://www.chartjs.org/docs/latest/general/performance.html) says: prepared data, a linear axis with
 known ends, decimation, no label measuring (`compare/chartjs/src/components/tuned-chart.ts`).
 
-| Main thread, until the frame is done | sinter-charts | Chart.js | Chart.js, tuned |
-| --- | --- | --- | --- |
-| 12 points | 1.3 ms | 3.7 ms | 3.3 ms |
-| 100 points | 1.3 ms | 4.1 ms | 3.2 ms |
-| 1,000 points | 1.9 ms | 11.6 ms | 8.6 ms |
-| 10,000 points | 5.1 ms | 37.2 ms | 14.1 ms |
+| Main thread, until the frame is done | sinter-charts | uPlot | Chart.js | Chart.js, tuned |
+| --- | --- | --- | --- | --- |
+| 12 points | 1.4 ms | 1.4 ms | 3.6 ms | 3.3 ms |
+| 100 points | 1.3 ms | 1.6 ms | 4.1 ms | 3.1 ms |
+| 1,000 points | 1.9 ms | 4.1 ms | 11.7 ms | 7.3 ms |
+| 10,000 points | 4.3 ms | 8.8 ms | 35.5 ms | 12.2 ms |
+| 100,000 points | 22.2 ms | 26.7 ms | 467 ms | 30.2 ms |
 
-| CPU of the whole browser per update | sinter-charts | Chart.js | Chart.js, tuned |
-| --- | --- | --- | --- |
-| 12 points | 6.5 ms | 9.5 ms | 9 ms |
-| 100 points | 6.5 ms | 9.5 ms | 8.5 ms |
-| 1,000 points | 12.5 ms | 18.5 ms | 14.5 ms |
-| 10,000 points | 23.5 ms | 52 ms | 20.5 ms |
+| CPU of the whole browser per update | sinter-charts | uPlot | Chart.js | Chart.js, tuned |
+| --- | --- | --- | --- | --- |
+| 12 points | 6.5 ms | 4.5 ms | 9.5 ms | 8.5 ms |
+| 100 points | 7 ms | 5 ms | 9 ms | 8 ms |
+| 1,000 points | 11 ms | 7.5 ms | 18.5 ms | 12.5 ms |
+| 10,000 points | 20.5 ms | 15.5 ms | 49.5 ms | 19.5 ms |
+| 100,000 points | 63 ms | 55 ms | 656 ms | 55 ms |
+
+uPlot uses the least CPU in total: the browser draws an SVG line on other threads, which keeps the page free but costs more.
 
 The second table includes drawing the pixels on other threads, measured without a GPU. A line of more than 2,000 points
 is drawn from the lowest and highest point of each of 1,000 columns, so every peak stays. The number is fixed, since the
@@ -310,13 +314,13 @@ The other types, main thread and CPU of the whole browser per update:
 
 | Chart | sinter-charts | Chart.js |
 | --- | --- | --- |
-| Stacked bars, 2 × 100 | 4 / 12 ms | 5.5 / 14 ms |
-| Stacked bars, 2 × 1,000 | 18.2 / 39 ms | 18.7 / 36 ms |
-| Stacked area, 2 × 1,000 | 3.1 / 31 ms | 35.4 / 45 ms |
-| Pie, 8 slices | 2.2 / 7 ms | 3.2 / 8 ms |
-| Scatter, 100 points | 1.6 / 10 ms | 3.6 / 9 ms |
-| Scatter, 1,000 points | 2.5 / 21 ms | 6.4 / 10 ms |
-| Scatter, 10,000 points | 13.3 / 77 ms | 26.2 / 37 ms |
+| Stacked bars, 2 × 100 | 4 / 12 ms | 5.2 / 13 ms |
+| Stacked bars, 2 × 1,000 | 17.4 / 40 ms | 14.2 / 33 ms |
+| Stacked area, 2 × 1,000 | 2.9 / 31 ms | 32.6 / 40 ms |
+| Pie, 8 slices | 2.1 / 9 ms | 2.6 / 7 ms |
+| Scatter, 100 points | 1.6 / 9 ms | 3.1 / 8 ms |
+| Scatter, 1,000 points | 2.3 / 20 ms | 5.3 / 9 ms |
+| Scatter, 10,000 points | 11 / 62 ms | 21.5 / 31 ms |
 
 Many points are where a canvas is better: SVG keeps the page free, but takes about twice the CPU to draw them. Past 2,000
 points the dots are small squares, which halves it.
@@ -326,7 +330,7 @@ points the dots are small squares, which halves it.
 - Stacked areas are for values from zero up.
 - Tooltips are pointer only; the table is what a keyboard or a screen reader has.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
-- A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; Chart.js: 0).
+- A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; uPlot and Chart.js: 0).
 - No logarithmic scale, radar charts, time zones or more than eight series colors.
 - Bars and points have no time axis: bars are evenly spaced.
 - 10,000 rows on a time axis take about 8 ms more per update than evenly spaced ones.

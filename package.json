@@ -16,7 +16,11 @@
     ".": "./sinter/index.ts",
     "./package.json": "./package.json"
   },
-  "files": ["sinter", "!sinter/sinter.components.d.ts", "README.md"],
+  "files": [
+    "sinter",
+    "!sinter/sinter.components.d.ts",
+    "README.md"
+  ],
   "scripts": {
     "check": "sinter check",
     "typecheck": "sinter check && tsc --noEmit",
@@ -35,6 +39,7 @@
     "jsdom": "30.1.3",
     "playwright": "1.63.0",
     "typescript": "7.0.2",
+    "uplot": "1.6.32",
     "vite": "8.3.5",
     "vitest": "5.1.0"
   }

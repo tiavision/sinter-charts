@@ -1,0 +1,13 @@
+<!-- The same charts through uPlot, set up as its demos show it: https://leeoniya.github.io/uPlot/demos/ -->
+<template data-sn-props="{ rows: readonly object[]; x: string; y: string[]; kind: 'line' | 'bar'; label: string }">
+  <figure>
+    <figcaption data-sn-text="label"></figcaption>
+    <div class="box" data-sn-ref="box" role="img" data-sn-attr="{ 'aria-label': label }"></div>
+  </figure>
+</template>
+
+<style>
+  figure { margin: 0; font-size: 0.875rem; }
+  figcaption { font-weight: 600; }
+  .box { block-size: 17rem; }
+</style>

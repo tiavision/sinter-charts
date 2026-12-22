@@ -1,4 +1,4 @@
-// Loads and updates the pages of both apps in Chromium and prints the medians (and out/results.json).
+// Loads and updates the pages of the three apps in Chromium and prints the medians (and out/results.json).
 //   node compare/measure.mjs [runs]   (0: the updates only)
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 /** dist behind gzip; with `data`, the server layer writes the API's response into the page */
 async function serve(app, data) {
-  const dir = join(HERE, app, 'dist');
+  const dir = join(HERE, app, data ? 'dist-embed' : 'dist');
   const layer = data && await embed({ dir, data: { visits: () => JSON.parse(DATA) } });
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
@@ -37,12 +37,15 @@ async function serve(app, data) {
 const median = (xs) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
 const browser = await chromium.launch();
 
-/** when both charts are first on screen: an SVG that is in a painted document, a canvas that was drawn on */
+/** when both charts are first on screen: an SVG that is in a painted document, a canvas with a series on it (not only its axes) */
 function watch() {
   const m = (window.__m = { drawn: 0, cls: 0, charts: 0 });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) m.cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
-  const drawn = new Set(), stroke = CanvasRenderingContext2D.prototype.stroke;
-  CanvasRenderingContext2D.prototype.stroke = function (...a) { drawn.add(this.canvas); return stroke.apply(this, a); };
+  const drawn = new Set(), context = CanvasRenderingContext2D.prototype;
+  for (const [draw, style] of [['stroke', 'strokeStyle'], ['fill', 'fillStyle']]) {
+    const original = context[draw];
+    context[draw] = function (...a) { if (['#257de0', '#f47230'].includes(this[style])) drawn.add(this.canvas); return original.apply(this, a); };
+  }
   requestAnimationFrame(function look() {
     if (document.querySelectorAll('.lines path[d^=M], .bar').length >= 14 || drawn.size === 2) requestAnimationFrame(() => { m.drawn = performance.now(); });
     else requestAnimationFrame(look);
@@ -69,7 +72,7 @@ async function load(url) {
 
 const results = { load: {}, update: {}, types: {} };
 for (const [name, path, data] of [['static', '/static/', false], ['API', '/remote/', false], ['API, embedded by the server', '/remote/', true]]) {
-  if (RUNS) for (const app of ['sinter', 'chartjs']) {
+  if (RUNS) for (const app of ['sinter', 'uplot', 'chartjs']) {
     const s = await serve(app, data), runs = [];
     for (let i = 0; i < RUNS; i++) runs.push(await load(s.url + path));
     s.close();
@@ -83,7 +86,7 @@ for (const [name, path, data] of [['static', '/static/', false], ['API', '/remot
 // browser's processes per update, drawing the pixels on other threads included. The charts take turns, in three rounds.
 const cdp = await browser.newBrowserCDPSession();
 const cpu = async () => (await cdp.send('SystemInfo.getProcessInfo')).processInfo.reduce((n, p) => n + p.cpuTime, 0) * 1000;
-const charts = [['sinter', 'sinter', '/live/'], ['chartjs', 'chartjs', '/live/'], ['chartjs tuned', 'chartjs', '/tuned/']];
+const charts = [['sinter', 'sinter', '/live/'], ['chartjs', 'chartjs', '/live/'], ['chartjs tuned', 'chartjs', '/tuned/'], ['uplot', 'uplot', '/live/']];
 /** clicks the button `n` this often: ms on the main thread each, and CPU ms per click */
 async function clicks(page, n, runs) {
   const run = (runs) => page.evaluate(async ({ n, runs }) => {
@@ -112,9 +115,9 @@ for (let round = 0; round < 3; round++) for (const [name, app, path] of charts) 
   const s = await serve(app, false), page = await browser.newPage({ viewport: { width: 900, height: 700 } });
   await page.goto(s.url + path);
   await page.waitForTimeout(500);
-  for (const n of [12, 100, 1000, 10000]) add('update', n, name, await clicks(page, n, 20));
+  for (const n of [12, 100, 1000, 10000, 100000]) add('update', n, name, await clicks(page, n, n > 10000 ? 10 : 20));
   if (round === 0) await page.screenshot({ path: join(OUT, `${name.replace(' ', '-')}-10000.png`) });
-  if (path === '/live/') {
+  if (path === '/live/' && app !== 'uplot') {
     await page.goto(s.url + '/types/');
     for (const [kind, ...sizes] of [['bar', 100, 1000], ['area', 1000], ['pie', 8], ['scatter', 100, 1000, 10000]]) {
       await page.click(`text="${kind}"`);
@@ -129,7 +132,7 @@ for (const [table, rows] of Object.entries(samples)) for (const [row, by] of Obj
   console.log(table, row.padEnd(14), name.padEnd(14), r);
 }
 
-for (const app of ['sinter', 'chartjs']) {
+for (const app of ['sinter', 'chartjs', 'uplot']) {
   const s = await serve(app, false);
   for (const [shot, o, path] of [['light', {}, '/static/'], ['dark', { colorScheme: 'dark' }, '/static/'], ['phone', { viewport: { width: 375, height: 800 } }, '/static/'], ['no-js', { javaScriptEnabled: false }, '/static/'], ['live', {}, '/live/']]) {
     const context = await browser.newContext({ viewport: { width: 800, height: 800 }, ...o }), page = await context.newPage();

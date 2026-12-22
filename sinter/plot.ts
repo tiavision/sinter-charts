@@ -5,7 +5,7 @@ import type { AreaOptions, Bar, BarField, BarOptions, Cells, Field, LineOptions,
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
-/** How many columns a long line is drawn in. */
+/** How many columns a long line is drawn in: with fewer, a noisy one has gaps in a plot of 1,000px. */
 const COLUMNS = 1000;
 /** A pie's slices, "Other" included: as many as there are colors. */
 const SLICES = 8;
@@ -33,11 +33,12 @@ export function doughnut<T extends object>(rows: Rows<T>, options: PieOptions<T>
 
 /** The fields a chart reads, copied out of the rows, which may be changed in place. */
 function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unknown, fields: readonly Field<T>[]): (string | number | null)[] {
-  const cells: (string | number | null)[] = [], keys = fields.map(keyOf);
-  (rows ?? []).forEach((r, i) => {
-    cells.push(String(title(r, i) ?? ''));
-    for (const key of keys) cells.push(number(r[key as keyof T]));
-  });
+  const all = rows ?? [], keys = fields.map(keyOf), width = keys.length + 1, cells = new Array<string | number | null>(all.length * width);
+  for (let i = 0, at = 0; i < all.length; i++) {
+    const row = all[i]!;
+    cells[at++] = String(title(row, i) ?? '');
+    for (let k = 0; k < keys.length; k++) cells[at++] = number(row[keys[k] as keyof T]);
+  }
   return cells;
 }
 
@@ -46,10 +47,12 @@ const series = (label: string, more: Partial<Series> = {}): Series => ({ label, 
 /** What all charts have; the tooltip is as wide as its longest line at 12px, about 7px a character: no text is measured. A date is longer in words than its title. */
 function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
   const width = labels.length + 1;
+  let title = 0;
+  for (let i = 0; i < cells.length; i += width) title = Math.max(title, String(cells[i]).length);
   return {
     stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: null, low: 0, high: 1,
     cells, labels, digits,
-    tipWidth: 40 + 7 * Math.max(longest(cells.filter((_, i) => i % width === 0)) + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1),
+    tipWidth: 40 + 7 * Math.max(title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1),
     ...more,
   };
 }
@@ -202,7 +205,7 @@ function pathOf(n: number, value: (i: number) => number | null, X: (i: number) =
     if (value(i) === null) { pen = false; i++; continue; }
     const first = i, end = Math.max(i + 1, Math.min(n, Math.ceil((Math.floor(i / size) + 1) * size)));
     let low = i, high = i;
-    for (let v; i < end && (v = value(i)) !== null; i++) { if (v < value(low)!) low = i; if (v > value(high)!) high = i; }
+    for (let v, least = Infinity, most = -Infinity; i < end && (v = value(i)) !== null; i++) { if (v < least) { least = v; low = i; } if (v > most) { most = v; high = i; } }
     const points = [Math.min(low, high), Math.max(low, high)];
     if (!pen) points.unshift(first);
     if (i === n || value(i) === null) points.push(i - 1);
