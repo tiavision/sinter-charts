@@ -44,19 +44,19 @@ known ends, decimation, no label measuring (`compare/chartjs/src/components/tune
 | --- | --- | --- | --- |
 | 12 points | 1.4 ms | 3.6 ms | 3.4 ms |
 | 100 points | 1.5 ms | 3.9 ms | 3.3 ms |
-| 1,000 points | 2.2 ms | 11.5 ms | 8.1 ms |
-| 10,000 points | 7.3 ms | 35 ms | 13.8 ms |
+| 1,000 points | 2.3 ms | 10.9 ms | 8 ms |
+| 10,000 points | 7.3 ms | 37 ms | 13.6 ms |
 
 | CPU of the whole browser per update | sinter-charts | Chart.js | Chart.js, tuned |
 | --- | --- | --- | --- |
 | 12 points | 6 ms | 9.5 ms | 9 ms |
 | 100 points | 7.5 ms | 9 ms | 8 ms |
-| 1,000 points | 14 ms | 17.5 ms | 13 ms |
-| 10,000 points | 35 ms | 49.5 ms | 21 ms |
+| 1,000 points | 14.5 ms | 18 ms | 13 ms |
+| 10,000 points | 21 ms | 51 ms | 20 ms |
 
-The second table includes drawing the pixels on other threads, measured without a GPU: an SVG line of thousands of points
-costs more to draw than a canvas one. `sinter-charts` draws a line of more than 4,000 points from each column's first,
-lowest, highest and last point.
+The second table includes drawing the pixels on other threads, measured without a GPU. A line of more than 2,000 points
+is drawn from the lowest and highest point of each of 1,000 columns, so every peak stays. The number is fixed, since the
+build does not know a chart's width: a very noisy line shows hairline gaps when the chart is wider than about 1,000px.
 
 ## What is missing
 

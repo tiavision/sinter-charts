@@ -67,6 +67,7 @@ const layout = recent((cells, labels, kind) => {
 
   return {
     kind,
+    dense: n > COLUMNS / 2,
     series: labels.map((label, k) => {
       const bars: Bar[] = [];
       if (kind === 'line') return { label, path: pathOf(n, (i) => value(i, k), X, Y), bars };
@@ -84,19 +85,23 @@ const layout = recent((cells, labels, kind) => {
 });
 
 /**
- * A line's path, a missing value a gap in it. Past `COLUMNS * 4` points, only each column's first, lowest, highest and
- * last are in it: at up to `COLUMNS` pixels wide that draws the same line, and the browser has far less to draw.
+ * A line's path, a missing value a gap in it. Past two points a column, only each column's lowest and highest are in it
+ * (and the ends of every stretch): columns are about as wide as the stroke, so the line looks the same, and the browser
+ * has far less to draw.
  */
 function pathOf(n: number, value: (i: number) => number | null, X: (i: number) => number, Y: (v: number) => number): string {
-  const size = n > COLUMNS * 4 ? n / COLUMNS : 1;
+  const size = n > COLUMNS * 2 ? n / COLUMNS : 1;
   let path = '', pen = false;
   for (let i = 0; i < n; ) {
     if (value(i) === null) { pen = false; i++; continue; }
     const first = i, end = Math.max(i + 1, Math.min(n, Math.ceil((Math.floor(i / size) + 1) * size)));
     let low = i, high = i;
     for (let v; i < end && (v = value(i)) !== null; i++) { if (v < value(low)!) low = i; if (v > value(high)!) high = i; }
+    const points = [Math.min(low, high), Math.max(low, high)];
+    if (!pen) points.unshift(first);
+    if (i === n || value(i) === null) points.push(i - 1);
     let last = -1;
-    for (const j of [first, Math.min(low, high), Math.max(low, high), i - 1]) if (j > last) { path += `${pen ? 'L' : 'M'}${X(j)} ${Y(value(j)!)}`; pen = true; last = j; }
+    for (const j of points) if (j > last) { path += `${pen ? 'L' : 'M'}${X(j)} ${Y(value(j)!)}`; pen = true; last = j; }
   }
   return path;
 }

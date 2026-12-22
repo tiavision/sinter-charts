@@ -90,7 +90,7 @@ test('a missing value is a gap in a line, not a zero', () => {
 test('a long line keeps every peak, both ends and its gaps, in few points', () => {
   const rows = Array.from({ length: 50_000 }, (_, i) => ({ t: String(i), v: i === 12_345 ? 1000 : i === 23_456 ? -1000 : i === 40_000 ? null : i % 7 }));
   const path = line(rows, { x: 't', y: 'v' }).series[0]!.path, points = path.split(/[ML]/).slice(1).map((p) => p.split(' ').map(Number));
-  expect(points.length).toBeLessThanOrEqual(4004);
+  expect(points.length).toBeLessThanOrEqual(2006);
   expect([points[0]![0], points.at(-1)![0]]).toEqual([0, 100]);
   expect(points.filter(([, y]) => y === 0).map(([x]) => x)).toEqual([24.69]);
   expect(points.filter(([, y]) => y === 100).map(([x]) => x)).toEqual([46.91]);

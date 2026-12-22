@@ -15,6 +15,8 @@ export interface Band { kind: Kind; x: number; w: number; at: number; title: str
 /** Where everything goes. x and y are percentages of the plot, so a chart is responsive with no script. */
 export interface Plot {
   kind: Kind;
+  /** so many points that a line's corners are not seen: they are drawn the cheap way */
+  dense: boolean;
   series: { label: string; path: string; bars: Bar[] }[];
   yTicks: Tick[];
   xTicks: Tick[];
