@@ -290,37 +290,39 @@ known ends, decimation, no label measuring (`compare/chartjs/src/components/tune
 
 | Main thread, until the frame is done | sinter-charts | uPlot | Chart.js | Chart.js, tuned |
 | --- | --- | --- | --- | --- |
-| 12 points | 1.4 ms | 1.4 ms | 3.6 ms | 3.3 ms |
-| 100 points | 1.3 ms | 1.6 ms | 4.1 ms | 3.1 ms |
-| 1,000 points | 1.9 ms | 4.1 ms | 11.7 ms | 7.3 ms |
-| 10,000 points | 4.3 ms | 8.8 ms | 35.5 ms | 12.2 ms |
-| 100,000 points | 22.2 ms | 26.7 ms | 467 ms | 30.2 ms |
+| 12 points | 1.5 ms | 1.6 ms | 3.5 ms | 3.4 ms |
+| 100 points | 1.4 ms | 1.8 ms | 4.1 ms | 3.4 ms |
+| 1,000 points | 1.9 ms | 4.6 ms | 11.8 ms | 8 ms |
+| 10,000 points | 4.1 ms | 9.9 ms | 38.3 ms | 13.4 ms |
+| 100,000 points | 22.7 ms | 31.1 ms | 488 ms | 32.7 ms |
 
 | CPU of the whole browser per update | sinter-charts | uPlot | Chart.js | Chart.js, tuned |
 | --- | --- | --- | --- | --- |
-| 12 points | 6.5 ms | 4.5 ms | 9.5 ms | 8.5 ms |
-| 100 points | 7 ms | 5 ms | 9 ms | 8 ms |
-| 1,000 points | 11 ms | 7.5 ms | 18.5 ms | 12.5 ms |
-| 10,000 points | 20.5 ms | 15.5 ms | 49.5 ms | 19.5 ms |
-| 100,000 points | 63 ms | 55 ms | 656 ms | 55 ms |
+| 12 points | 6.5 ms | 6.5 ms | 10 ms | 9 ms |
+| 100 points | 6.5 ms | 5 ms | 9 ms | 8.5 ms |
+| 1,000 points | 12.5 ms | 9 ms | 19 ms | 14 ms |
+| 10,000 points | 15 ms | 16 ms | 52.5 ms | 20 ms |
+| 100,000 points | 63 ms | 54 ms | 668 ms | 60 ms |
 
-uPlot uses the least CPU in total: the browser draws an SVG line on other threads, which keeps the page free but costs more.
+In total CPU, uPlot is ahead or level at every size: the browser draws an SVG line on other threads,
+which keeps the page free but costs a little more. The second table includes that, measured without a GPU.
 
-The second table includes drawing the pixels on other threads, measured without a GPU. A line of more than 2,000 points
-is drawn from the lowest and highest point of each of 1,000 columns, so every peak stays. The number is fixed, since the
-build does not know a chart's width: a very noisy line shows hairline gaps when the chart is wider than about 1,000px.
+A line of more than 1,500 points is drawn from the lowest and highest point of each of 750 columns, so every peak stays.
+Where it is noisy, each column is an upright stroke of its own, which takes the browser about half the work of a joined line.
+The number is fixed, since the build does not know a chart's width: a very noisy line shows hairline gaps when the chart is
+wider than about 1,500px.
 
 The other types, main thread and CPU of the whole browser per update:
 
 | Chart | sinter-charts | Chart.js |
 | --- | --- | --- |
-| Stacked bars, 2 × 100 | 4 / 12 ms | 5.2 / 13 ms |
-| Stacked bars, 2 × 1,000 | 17.4 / 40 ms | 14.2 / 33 ms |
-| Stacked area, 2 × 1,000 | 2.9 / 31 ms | 32.6 / 40 ms |
-| Pie, 8 slices | 2.1 / 9 ms | 2.6 / 7 ms |
-| Scatter, 100 points | 1.6 / 9 ms | 3.1 / 8 ms |
-| Scatter, 1,000 points | 2.3 / 20 ms | 5.3 / 9 ms |
-| Scatter, 10,000 points | 11 / 62 ms | 21.5 / 31 ms |
+| Stacked bars, 2 × 100 | 3.8 / 13 ms | 5.6 / 14 ms |
+| Stacked bars, 2 × 1,000 | 17.3 / 39 ms | 17.4 / 34 ms |
+| Stacked area, 2 × 1,000 | 3.6 / 34 ms | 35.2 / 44 ms |
+| Pie, 8 slices | 2.2 / 8 ms | 3 / 7 ms |
+| Scatter, 100 points | 1.6 / 7 ms | 3.4 / 8 ms |
+| Scatter, 1,000 points | 2.4 / 18 ms | 6.1 / 12 ms |
+| Scatter, 10,000 points | 11 / 57 ms | 25.3 / 34 ms |
 
 Many points are where a canvas is better: SVG keeps the page free, but takes about twice the CPU to draw them. Past 2,000
 points the dots are small squares, which halves it.

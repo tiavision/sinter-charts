@@ -37,9 +37,9 @@
   .stacked .area { opacity: 1; }
   .stacked .line, .slice { stroke: var(--chart-surface, Canvas); stroke-width: 1.5px; }
   .stacked .bar { stroke: var(--chart-surface, Canvas); stroke-width: 1px; }
-  .points path { fill: none; stroke-width: 8px; stroke-linecap: round; opacity: 0.75; }
+  .points path { fill: none; stroke-width: 8px; stroke-linecap: round; stroke-opacity: 0.75; }
   /* thousands of points: no round shapes to draw, and a layer of its own, so nothing around it is drawn again */
   .dense { will-change: transform; }
-  .dense .points path { stroke-width: 5px; stroke-linecap: square; }
+  .dense .points path { stroke-width: 5px; stroke-linecap: square; shape-rendering: crispEdges; }
   circle { fill-opacity: 0.55; }
 </style>

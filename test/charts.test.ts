@@ -218,6 +218,16 @@ test('a long line keeps every peak, both ends and its gaps, in few points', () =
   expect(path.match(/M/g)).toHaveLength(2);
 });
 
+test('a long noisy line is upright strokes, joined across a jump in time and at every gap in it', () => {
+  const start = Date.UTC(2026, 0, 1), rows = Array.from({ length: 6000 }, (_, i) => ({ t: start + (i < 3000 ? i : i + 6000) * 60_000, v: i === 1001 ? null : i % 2 ? 100 : 900 }));
+  const p = area(rows, { x: 't', y: 'v', time: true }).series[0]!, strokes = p.path.match(/M[^MVL]+V[^MVL]+/g)!;
+  expect(strokes.length).toBeGreaterThan(700);
+  expect(new Set(strokes.map((s) => s.replace(/M\S+ /, '')))).toEqual(new Set(['10V90']));
+  expect(p.path).toContain('M24.99 90L75.01 10');
+  // an area is one shape per stretch
+  expect(p.area.match(/Z/g)).toHaveLength(2);
+});
+
 test('negative bars hang from zero, inside the axis', () => {
   const p = bar([{ t: 'a', v: 10 }, { t: 'b', v: -10 }], { x: 't', y: 'v' });
   expect(p.yTicks.map((t) => t.value)).toEqual([-10, -5, 0, 5, 10]);

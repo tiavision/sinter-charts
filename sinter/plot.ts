@@ -5,8 +5,12 @@ import type { AreaOptions, Bar, BarField, BarOptions, Cells, Field, LineOptions,
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
-/** How many columns a long line is drawn in: with fewer, a noisy one has gaps in a plot of 1,000px. */
-const COLUMNS = 1000;
+/** How many columns a long line is drawn in: next to each other, strokes of 2px leave no gaps in a plot of up to 1,500px. */
+const COLUMNS = 750;
+/** Past how many rows, or points, a chart is drawn the cheap way: no round joins and ends. */
+const DENSE_LINE = 500, DENSE_SCATTER = 2000;
+/** How much of the plot's height, in percent, a column shares with the one before for both to be upright strokes: about 7px. */
+const OVERLAP = 3;
 /** A pie's slices, "Other" included: as many as there are colors. */
 const SLICES = 8;
 const BUBBLE = 22;
@@ -106,14 +110,14 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
 
   return plot(cells, labels, digits, values.map((t) => t.value), {
     kind, n, stacked, horizontal, low, high, yTicks,
-    dense: n > COLUMNS / 2,
+    dense: n > DENSE_LINE,
     gutter: gutter(yTicks),
     xTicks: horizontal ? values : names,
     places: times.map((_, i) => X(i)),
     series: labels.map((label, k) => {
       if (isLine[k]) {
-        const path = pathOf(n, (i) => end(i, k), X, Y);
-        return series(label, { path, area: filled ? path.replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
+        const value = (i: number) => end(i, k);
+        return series(label, { path: pathOf(n, value, X, Y), area: filled ? pathOf(n, value, X, Y, true).replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
       }
       const bars: Bar[] = [];
       for (let i = 0; i < n; i++) {
@@ -179,7 +183,7 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
   if (!size) for (const s of spots) paths[s.k] += `M${s.x} ${s.y}h0`;
   const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
   return plot(cells, fields.map(labelOf), Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
-    kind: 'scatter', n, spots, dense: n > COLUMNS * 2, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks),
+    kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks),
     series: Array.from(groups.keys(), (label, k) => series(label, { path: paths[k]! })),
   });
 }
@@ -196,16 +200,27 @@ function axis(min: number, max: number) {
 /**
  * A line's path, a missing value a gap in it. Past two points a column, only each column's lowest and highest are in it
  * (and the ends of every stretch): columns are about as wide as the stroke, so the line looks the same, and the browser
- * has far less to draw.
+ * has far less to draw. Where a noisy line goes up and down within a column, the column is an upright stroke of its own,
+ * not joined to the one before (`joined`: it is, for an area): the two overlap, and drawing the joins is most of the work.
  */
-function pathOf(n: number, value: (i: number) => number | null, X: (i: number) => number, Y: (v: number) => number): string {
+function pathOf(n: number, value: (i: number) => number | null, X: (i: number) => number, Y: (v: number) => number, joined = false): string {
   const size = n > COLUMNS * 2 ? n / COLUMNS : 1;
-  let path = '', pen = false;
+  let path = '', pen = false, upright = false, x = 0, top = 0, bottom = 0;
   for (let i = 0; i < n; ) {
     if (value(i) === null) { pen = false; i++; continue; }
     const first = i, end = Math.max(i + 1, Math.min(n, Math.ceil((Math.floor(i / size) + 1) * size)));
     let low = i, high = i;
     for (let v, least = Infinity, most = -Infinity; i < end && (v = value(i)) !== null; i++) { if (v < least) { least = v; low = i; } if (v > most) { most = v; high = i; } }
+    if (size > 1 && !joined) {
+      const before = { x, top, bottom };
+      x = X(first); top = Y(value(high)!); bottom = Y(value(low)!);
+      if (pen && Math.min(bottom, before.bottom) - Math.max(top, before.top) > OVERLAP && X(i - 1) - before.x < 300 / COLUMNS) {
+        path += `M${x} ${top}V${bottom}`; upright = true;
+        continue;
+      }
+      if (pen && upright) path += `M${X(first - 1)} ${Y(value(first - 1)!)}`;
+      upright = false;
+    }
     const points = [Math.min(low, high), Math.max(low, high)];
     if (!pen) points.unshift(first);
     if (i === n || value(i) === null) points.push(i - 1);
