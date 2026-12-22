@@ -12,7 +12,7 @@
     <!-- a prop is its expression, run at every read; a list's item is a value: the chart is laid out once per change -->
     <template data-sn-for="p in [plot]" data-sn-key="'chart'"><div>
       <template data-sn-if="p.series.length > 1 || p.kind === 'pie'">
-        <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" height="10" rx="2" data-sn-attr="{ fill: 'var(--s' + k + ', gray)' }"></rect></svg><span data-sn-text="s.label"></span><template data-sn-if="s.text"><b data-sn-text="s.text"></b></template></li></template></ul>
+        <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" rx="1.5" data-sn-attr="{ y: p.kind === 'bar' && s.path ? 3.5 : 0, height: p.kind === 'bar' && s.path ? 3 : 10, fill: 'var(--s' + k + ', gray)' }"></rect></svg><span data-sn-text="s.label"></span><template data-sn-if="s.text"><b data-sn-text="s.text"></b></template></li></template></ul>
       </template>
       <div class="body" data-sn-class="{ mid: p.gutter === 6, far: p.gutter === 9, round: p.kind === 'pie' }">
         <chart-drawing data-sn-with="{ plot: p, label }"></chart-drawing>

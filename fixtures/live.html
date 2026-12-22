@@ -11,6 +11,7 @@
   <sn-resource name="visits" src="/api/visits" type="Month[]"></sn-resource>
   <sn-resource name="browsers" src="/api/browsers" type="Browser[]"></sn-resource>
   <sn-resource name="pages" src="/api/pages" type="Page[]"></sn-resource>
+  <sn-resource name="builds" src="/api/builds" type="Build[]"></sn-resource>
   <main>
     <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] }), label: 'Line' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: 'signups' }), label: 'Bars' }"></chart-plot>
@@ -22,6 +23,8 @@
     <chart-plot data-sn-with="{ plot: charts.doughnut(browsers, { x: 'name', y: 'visits' }), label: 'Doughnut' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.scatter(pages, { x: 'size', y: 'time', by: 'team', title: 'page' }), label: 'Scatter: load time by page size' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.scatter(pages, { x: 'size', y: 'time', size: 'visits', by: 'team', title: 'page' }), label: 'Bubbles: with visits' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true }), label: 'Time axis: build time' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true }] }), label: 'Bars and a line' }"></chart-plot>
   </main>
 </body>
 </html>

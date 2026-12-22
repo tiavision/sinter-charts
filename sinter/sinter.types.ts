@@ -6,11 +6,19 @@ export interface Options<T extends object> {
   x: keyof T & string;
   y: Field<T> | readonly Field<T>[];
 }
-export interface AreaOptions<T extends object> extends Options<T> {
+export interface LineOptions<T extends object> extends Options<T> {
+  /** `x` is a time (an ISO date or time, or ms): rows are as far apart as their times, which are shown in UTC */
+  time?: boolean;
+}
+export interface AreaOptions<T extends object> extends LineOptions<T> {
   /** each series on top of the one before; for values from zero up */
   stacked?: boolean;
 }
-export interface BarOptions<T extends object> extends Options<T> {
+/** `line`: a line over the bars, not a bar; `horizontal` bars have none */
+export type BarField<T extends object> = Field<T> | { key: keyof T & string; label?: string; line: boolean };
+export interface BarOptions<T extends object> {
+  x: keyof T & string;
+  y: BarField<T> | readonly BarField<T>[];
   /** the series of a row in one bar, not side by side */
   stacked?: boolean;
   /** bars from left to right, for long names */
@@ -53,6 +61,8 @@ export interface Plot {
   series: Series[];
   yTicks: Tick[];
   xTicks: Tick[];
+  /** where each row is on a time axis; empty where rows are evenly spaced */
+  places: number[];
   /** of a pie and a scatter chart */
   spots: Spot[];
   /** in a doughnut's middle */

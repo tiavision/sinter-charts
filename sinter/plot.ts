@@ -1,6 +1,7 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
-import type { AreaOptions, Bar, BarOptions, Cells, Field, Options, PieOptions, Plot, ScatterOptions, Series, Spot, Tick } from './sinter.types.js';
+import { dateFormat, timeOf, timeTicks } from './time.js';
+import type { AreaOptions, Bar, BarField, BarOptions, Cells, Field, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick } from './sinter.types.js';
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
@@ -16,13 +17,13 @@ const keyOf = <T extends object>(f: Field<T>) => (typeof f === 'object' ? f.key 
 const labelOf = <T extends object>(f: Field<T>) => String(typeof f === 'object' ? f.label ?? f.key : f);
 
 /** `charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] })` */
-export function line<T extends object>(rows: Rows<T>, options: Options<T>): Plot { return axes(rows, options, 'line', {}); }
+export function line<T extends object>(rows: Rows<T>, options: LineOptions<T>): Plot { return axes(rows, options, 'line'); }
 
 /** A line filled down to zero; `stacked` puts each series on top of the one before. */
-export function area<T extends object>(rows: Rows<T>, options: AreaOptions<T>): Plot { return axes(rows, options, 'line', { filled: true, stacked: options.stacked }); }
+export function area<T extends object>(rows: Rows<T>, options: AreaOptions<T>): Plot { return axes(rows, options, 'line', true); }
 
-/** Bars, side by side when `y` lists several fields, or `stacked`; `horizontal` ones have room for long names. */
-export function bar<T extends object>(rows: Rows<T>, options: BarOptions<T>): Plot { return axes(rows, options, 'bar', options); }
+/** Bars, side by side when `y` lists several fields, or `stacked`; `horizontal` ones have room for long names. A field with `line: true` is a line over them. */
+export function bar<T extends object>(rows: Rows<T>, options: BarOptions<T>): Plot { return axes(rows, options, 'bar'); }
 
 /** `charts.pie(browsers, { x: 'name', y: 'visits' })`: past eight slices, the smallest are one, "Other" */
 export function pie<T extends object>(rows: Rows<T>, options: PieOptions<T>): Plot { return round(rows, options, 0); }
@@ -46,16 +47,30 @@ const series = (label: string, more: Partial<Series> = {}): Series => ({ label, 
 function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly string[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
   const width = labels.length + 1;
   return {
-    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], spots: [], total: '', low: 0, high: 1,
+    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: '', low: 0, high: 1,
     cells, labels, digits,
     tipWidth: 40 + 7 * Math.max(longest(cells.filter((_, i) => i % width === 0)), longest(labels) + longest(values) + digits + 1),
     ...more,
   };
 }
 
-function axes<T extends object>(rows: Rows<T>, { x, y }: Options<T>, kind: 'line' | 'bar', { stacked = false, horizontal = false, filled = false }: { stacked?: boolean; horizontal?: boolean; filled?: boolean }): Plot {
-  const fields = (Array.isArray(y) ? y : [y]) as readonly Field<T>[], labels = fields.map(labelOf);
-  const cells = read(rows, (r) => r[x], fields);
+type AxesOptions<T extends object> = Pick<LineOptions<T>, 'time'> & BarOptions<T>;
+
+function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
+  const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf);
+  // which series are lines, and which of the bars side by side the others are
+  const isLine = fields.map((f) => kind === 'line' || (!horizontal && typeof f === 'object' && 'line' in f && f.line));
+  const side = isLine.map((_, k) => isLine.slice(0, k).filter((l) => !l).length), sides = isLine.filter((l) => !l).length;
+
+  let times: number[] = [];
+  if (time) {
+    const timed = (rows ?? []).flatMap((row) => { const t = timeOf(row[x]); return t === null ? [] : [{ row, t }]; });
+    if (timed.some(({ t }, i) => i > 0 && t < timed[i - 1]!.t)) timed.sort((a, b) => a.t - b.t);
+    times = timed.map(({ t }) => t);
+    rows = timed.map(({ row }) => row);
+  }
+  const date = dateFormat(times), first = times[0]!, span = times.at(-1)! - first;
+  const cells = read(rows, (r, i) => (time ? date(times[i]!) : r[x]), fields);
   const width = labels.length + 1, n = cells.length / width;
 
   // where each value ends on the axis: the value itself, or what it adds up to
@@ -63,6 +78,7 @@ function axes<T extends object>(rows: Rows<T>, { x, y }: Options<T>, kind: 'line
   if (stacked) for (let i = 0; i < n; i++) {
     let up = 0, down = 0;
     for (let k = 1; k < width; k++) {
+      if (kind === 'bar' && isLine[k - 1]) continue;
       const v = Number(cells[i * width + k]);
       ends[i * width + k] = kind === 'bar' && v < 0 ? down += v : up += v;
     }
@@ -77,11 +93,11 @@ function axes<T extends object>(rows: Rows<T>, { x, y }: Options<T>, kind: 'line
   const { low, high, digits, ticks, at } = axis(min, max);
   const Y = (v: number) => pct(100 - at(v)), zero = Y(0);
   // lines run from edge to edge, bars sit in the middle of their slot
-  const X = (i: number) => pct(kind === 'bar' ? ((i + 0.5) * 100) / n : n > 1 ? (i / (n - 1)) * 100 : 50);
-  const slot = 100 / n, group = slot * 0.7, one = stacked ? group : group / labels.length;
+  const X = (i: number) => pct(time && span ? ((times[i]! - first) / span) * 100 : kind === 'bar' ? ((i + 0.5) * 100) / n : n > 1 ? (i / (n - 1)) * 100 : 50);
+  const slot = 100 / n, group = slot * 0.7, one = stacked ? group : group / sides;
 
   const every = Math.max(1, Math.ceil(n / (horizontal ? Y_LABELS : X_LABELS)));
-  const names: Tick[] = Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), text: cells[j * every * width] as string, line: false }));
+  const names: Tick[] = time && n ? timeTicks(first, first + span, X_LABELS) : Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), text: cells[j * every * width] as string, line: false }));
   const values = n ? ticks : [];
   const yTicks = horizontal ? names.map((t) => ({ ...t, text: t.text.length > 19 ? t.text.slice(0, 18) + '…' : t.text })) : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
 
@@ -90,8 +106,9 @@ function axes<T extends object>(rows: Rows<T>, { x, y }: Options<T>, kind: 'line
     dense: n > COLUMNS / 2,
     gutter: gutter(yTicks),
     xTicks: horizontal ? values : names,
+    places: times.map((_, i) => X(i)),
     series: labels.map((label, k) => {
-      if (kind === 'line') {
+      if (isLine[k]) {
         const path = pathOf(n, (i) => end(i, k), X, Y);
         return series(label, { path, area: filled ? path.replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
       }
@@ -100,7 +117,7 @@ function axes<T extends object>(rows: Rows<T>, { x, y }: Options<T>, kind: 'line
         const v = cells[i * width + 1 + k] as number | null;
         if (v === null) continue;
         const to = Y(end(i, k)!), from = stacked ? Y(end(i, k)! - v) : zero;
-        const across = pct(i * slot + (slot - group) / 2 + (stacked ? 0 : k * one) + one * 0.04), thick = pct(one * 0.92), long = pct(Math.abs(to - from));
+        const across = pct(i * slot + (slot - group) / 2 + (stacked ? 0 : side[k]! * one) + one * 0.04), thick = pct(one * 0.92), long = pct(Math.abs(to - from));
         bars.push(horizontal ? { x: pct(100 - Math.max(to, from)), y: across, w: long, h: thick } : { x: across, y: Math.min(to, from), w: thick, h: long });
       }
       return series(label, { bars });

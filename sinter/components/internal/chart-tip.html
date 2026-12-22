@@ -6,7 +6,7 @@
   <svg class="tip" data-sn-let="{
     spot: plot.spots.length ? plot.spots[i] : null,
     row: (spot ? spot.row : i) * (plot.labels.length + 1),
-    at: plot.kind === 'bar' ? (i + 0.5) * 100 / plot.n : plot.n > 1 ? i * 100 / (plot.n - 1) : 50,
+    at: plot.places.length ? plot.places[i] : plot.kind === 'bar' ? (i + 0.5) * 100 / plot.n : plot.n > 1 ? i * 100 / (plot.n - 1) : 50,
     x: spot ? spot.x : plot.horizontal ? 50 : at,
     y: spot ? spot.y : plot.horizontal ? at : 0,
     left: x > 50 ? -plot.tipWidth - 10 : 10,

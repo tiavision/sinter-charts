@@ -14,13 +14,18 @@ and tooltip values are missing. Charts the build draws work with 0.24.0.
 
 | Chart | Call |
 | --- | --- |
-| Line | `charts.line(rows, { x, y })` |
-| Area | `charts.area(rows, { x, y, stacked })` |
+| Line | `charts.line(rows, { x, y, time })` |
+| Area | `charts.area(rows, { x, y, time, stacked })` |
 | Bars | `charts.bar(rows, { x, y, stacked, horizontal })` |
+| Bars and lines | `charts.bar(rows, { x, y: ['visits', { key: 'goal', line: true }] })` |
 | Pie, doughnut | `charts.pie(rows, { x, y })`, `charts.doughnut(rows, { x, y })`: `x` names the slices |
 | Scatter, bubbles | `charts.scatter(rows, { x, y, by, title, size })`: a color per value of `by`, a bubble's area is `size` |
 
 - `y` of a line, an area or bars is a field or a list of them. A field is its name, or `{ key, label }`.
+- `time: true`: `x` is an ISO date or time, or milliseconds. Rows are sorted and as far apart as their times, the labels
+  are round dates, and rows without a valid time are left out. Times are shown in UTC, the same in the build and in every
+  browser; one without an offset is taken as UTC.
+- Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines.
 - Each call lays a chart out: a pure function (`sinter/plot.ts`), so it folds at build time. The fields are typed by the
   rows: a misspelled one is `SN208`.
 - A pie has at most eight slices: the smallest of more are one, "Other". The table has them all.
@@ -43,7 +48,7 @@ measures them. Medians of 5 loads in Chromium with a 412px viewport, 1.6 Mbit/s,
 | --- | --- | --- |
 | Data from a file: JavaScript, gzip | 0 kB | 80 kB |
 | Data from a file: charts on screen | 0.43 s | 1.13 s |
-| Data from an API: JavaScript, gzip | 29 kB | 80 kB |
+| Data from an API: JavaScript, gzip | 30 kB | 80 kB |
 | Data from an API: charts on screen | 0.87 s | 1.02 s |
 | API data embedded by the server: charts on screen | 0.52 s | 1.09 s |
 
@@ -93,8 +98,9 @@ points the dots are small squares, which halves it.
 - Tooltips are pointer only; the table is what a keyboard or a screen reader has.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
 - A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; Chart.js: 0).
-- No time or logarithmic scale (rows are evenly spaced), mixed charts (bars with a line), radar charts, locale number
-  formats or more than eight series colors.
+- No logarithmic scale, radar charts, locale number or date formats, time zones or more than eight series colors.
+- Bars and points have no time axis: bars are evenly spaced.
+- 10,000 rows on a time axis take about 8 ms more per update than evenly spaced ones.
 
 ## Working on it
 
