@@ -1,7 +1,11 @@
-# sinter-charts (spike)
+# sinter-charts
 
-Line and bar charts for sinter, drawn as SVG by the build, the early script or the page, whichever knows the data
-first. A spike to answer one question: build on Chart.js, or not? Private, not published.
+Line and bar charts for [sinter](https://github.com/tiaforge/sinter), drawn as SVG by the build, the early script or the
+page, whichever knows the data first. An early version: private, not published.
+
+**Needs a sinter newer than 0.24.0** for charts whose data arrives or changes in the browser: up to 0.24.0, lists nested
+inside an `<svg>` render nothing there ([tiaforge/sinter#194](https://github.com/tiaforge/sinter/pull/194)), so bars, dots
+and tooltip values are missing. Charts the build draws work with 0.24.0.
 
 ```html
 <sn-resource name="visits" src="/api/visits" type="Month[]"></sn-resource>
@@ -18,7 +22,7 @@ first. A spike to answer one question: build on Chart.js, or not? Private, not p
 ## Compared with Chart.js
 
 `compare/` has the same pages twice: with this package, and with a Chart.js 4.6.3 component as
-[islands.md](../../docs/islands.md) shows it, tree-shaken and with its animation off. `npm run compare` builds and
+[islands.md](https://github.com/tiaforge/sinter/blob/main/docs/islands.md) shows it, tree-shaken and with its animation off. `npm run compare` builds and
 measures them. Medians of 5 loads in Chromium with a 412px viewport, 1.6 Mbit/s, 150 ms latency, 4x CPU slowdown
 (2026-12-22):
 
@@ -47,3 +51,15 @@ Chart.js has options for large data (`parsing: false`, decimation) that the comp
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
 - A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.02; Chart.js: 0).
 - No time scale (rows are evenly spaced), stacking, areas, pies, locale number formats or more than four series colors.
+
+## Working on it
+
+```sh
+npm ci
+npx playwright install chromium
+npm run typecheck
+npm test
+```
+
+The live chart's test fails with sinter 0.24.0, for the reason above. Until the fix is released, use a checkout of sinter
+that has it: `npm ci && npm run build` there, then `npm link <path to it>` here.

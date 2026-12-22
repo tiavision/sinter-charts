@@ -1,4 +1,4 @@
-// For `sinter check` over the fixture pages, as in sinter-markdown.
+// For `sinter check` over the fixture pages.
 import { defineConfig } from 'vite';
 import sinter from '@tiaforge-ui/sinter/vite';
 

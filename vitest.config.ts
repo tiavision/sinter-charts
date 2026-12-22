@@ -1,10 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
-// The package's tests run against the sinter installed beside it (`file:../..` in this repository: the
-// framework's own build, `npm run build` at the root first).
 export default defineConfig({
   test: {
-    include: ['test/**/*.test.ts', 'docs/**/*.test.ts'],
+    include: ['test/**/*.test.ts'],
     environment: 'node',
     testTimeout: 60_000,
     hookTimeout: 180_000,

@@ -2,8 +2,13 @@
   "name": "@tiaforge-ui/sinter-charts",
   "version": "0.0.0",
   "private": true,
-  "description": "Spike: line and bar charts for sinter, as SVG the build or the server-embedded data can draw.",
+  "description": "Line and bar charts for sinter, as SVG the build or the server-embedded data can draw.",
   "license": "MIT",
+  "author": "Tia Heinrich",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tiavision/sinter-charts.git"
+  },
   "type": "module",
   "sideEffects": false,
   "sinter": "./sinter",
@@ -14,6 +19,7 @@
   "files": ["sinter", "!sinter/sinter.components.d.ts", "README.md"],
   "scripts": {
     "check": "sinter check",
+    "typecheck": "sinter check && tsc --noEmit",
     "test": "vitest run",
     "compare": "node compare/build.mjs && node compare/measure.mjs"
   },
@@ -21,7 +27,7 @@
     "@tiaforge-ui/sinter": ">=0.24.0 <1"
   },
   "devDependencies": {
-    "@tiaforge-ui/sinter": "file:../..",
+    "@tiaforge-ui/sinter": "0.24.0",
     "@types/jsdom": "30.0.0",
     "@types/node": "^26.6.6",
     "chart.js": "4.6.3",

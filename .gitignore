@@ -1,2 +1,3 @@
 node_modules/
 sinter/sinter.components.d.ts
+.sinter/
