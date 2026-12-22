@@ -134,5 +134,5 @@ npm run typecheck
 npm test
 ```
 
-The two tests of live charts fail with sinter 0.24.0, for the reason above. Until the fix is released, use a checkout of sinter
+The three tests of live charts fail with sinter 0.24.0, for the reason above. Until the fix is released, use a checkout of sinter
 that has it: `npm ci && npm run build` there, then `npm link <path to it>` here.
