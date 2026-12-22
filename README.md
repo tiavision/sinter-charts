@@ -3,9 +3,10 @@
 Line, area, bar, pie, doughnut, scatter and bubble charts for [sinter](https://github.com/tiaforge/sinter), drawn as SVG by the build, the early script or the
 page, whichever knows the data first. An early version: private, not published.
 
-**Needs a sinter newer than 0.24.0** for charts whose data arrives or changes in the browser: up to 0.24.0, lists nested
-inside an `<svg>` render nothing there ([tiaforge/sinter#194](https://github.com/tiaforge/sinter/pull/194)), so bars, dots
-and tooltip values are missing. Charts the build draws work with 0.24.0.
+**Needs a sinter newer than 0.24.0.** With 0.24.0, lists nested inside an `<svg>` render nothing in the browser
+([tiaforge/sinter#194](https://github.com/tiaforge/sinter/pull/194)), so charts whose data arrives or changes there have no
+bars, dots and tooltip values, and charts the build draws ship JavaScript
+([tiaforge/sinter#196](https://github.com/tiaforge/sinter/pull/196)).
 
 ## Using it in an app
 
@@ -23,6 +24,211 @@ export * as charts from '@tiaforge-ui/sinter-charts';
 <sn-resource name="visits" src="/api/visits" type="Month[]"></sn-resource>
 <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] }), label: 'Visits per month' }"></chart-plot>
 ```
+
+## What it draws
+
+Each picture is the `plot` below it in a `<chart-plot>`, over the made-up data in `fixtures/`. `npm run pictures` makes
+them again.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Line**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/line-dark.png"><img alt="Line chart" src="docs/pictures/line-light.png" width="400"></picture>
+
+```js
+charts.line(visits, {
+  x: 'month',
+  y: [
+    'visits',
+    { key: 'signups', label: 'sign-ups' }
+  ],
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Area**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/area-dark.png"><img alt="Area chart" src="docs/pictures/area-light.png" width="400"></picture>
+
+```js
+charts.area(visits, {
+  x: 'month',
+  y: 'visits',
+})
+```
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Stacked area**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/stacked-area-dark.png"><img alt="Stacked area chart" src="docs/pictures/stacked-area-light.png" width="400"></picture>
+
+```js
+charts.area(visits, {
+  x: 'month',
+  y: ['visits', 'signups'],
+  stacked: true,
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Line over time**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/time-dark.png"><img alt="Line over time chart" src="docs/pictures/time-light.png" width="400"></picture>
+
+```js
+charts.line(builds, {
+  x: 'day',
+  y: 'seconds',
+  time: true,
+})
+```
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Bars**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/bars-dark.png"><img alt="Bars chart" src="docs/pictures/bars-light.png" width="400"></picture>
+
+```js
+charts.bar(visits, {
+  x: 'month',
+  y: 'signups',
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Stacked bars**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/stacked-bars-dark.png"><img alt="Stacked bars chart" src="docs/pictures/stacked-bars-light.png" width="400"></picture>
+
+```js
+charts.bar(visits, {
+  x: 'month',
+  y: ['visits', 'signups'],
+  stacked: true,
+})
+```
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Horizontal bars**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/horizontal-bars-dark.png"><img alt="Horizontal bars chart" src="docs/pictures/horizontal-bars-light.png" width="400"></picture>
+
+```js
+charts.bar(browsers, {
+  x: 'name',
+  y: 'visits',
+  horizontal: true,
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Bars and a line**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/bars-line-dark.png"><img alt="Bars and a line chart" src="docs/pictures/bars-line-light.png" width="400"></picture>
+
+```js
+charts.bar(visits, {
+  x: 'month',
+  y: [
+    'visits',
+    { key: 'goal', line: true }
+  ],
+})
+```
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Pie**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/pie-dark.png"><img alt="Pie chart" src="docs/pictures/pie-light.png" width="400"></picture>
+
+```js
+charts.pie(browsers, {
+  x: 'name',
+  y: 'visits',
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Doughnut**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/doughnut-dark.png"><img alt="Doughnut chart" src="docs/pictures/doughnut-light.png" width="400"></picture>
+
+```js
+charts.doughnut(browsers, {
+  x: 'name',
+  y: 'visits',
+})
+```
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Scatter**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/scatter-dark.png"><img alt="Scatter chart" src="docs/pictures/scatter-light.png" width="400"></picture>
+
+```js
+charts.scatter(pages, {
+  x: 'size',
+  y: 'time',
+  by: 'team',
+  title: 'page',
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Bubbles**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/bubbles-dark.png"><img alt="Bubbles chart" src="docs/pictures/bubbles-light.png" width="400"></picture>
+
+```js
+charts.scatter(pages, {
+  x: 'size',
+  y: 'time',
+  size: 'visits',
+  by: 'team',
+  title: 'page',
+})
+```
+
+</td>
+</tr>
+</table>
+
+## Options
 
 | Chart | Call |
 | --- | --- |
@@ -134,5 +340,5 @@ npm run typecheck
 npm test
 ```
 
-The three tests of live charts fail with sinter 0.24.0, for the reason above. Until the fix is released, use a checkout of sinter
-that has it: `npm ci && npm run build` there, then `npm link <path to it>` here.
+Some tests fail with sinter 0.24.0, for the reasons above. Until the fixes are released, use a checkout of sinter
+that has them: `npm ci && npm run build` there, then `npm link <path to it>` here.

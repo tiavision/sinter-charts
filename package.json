@@ -21,6 +21,7 @@
     "check": "sinter check",
     "typecheck": "sinter check && tsc --noEmit",
     "test": "vitest run",
+    "pictures": "node scripts/pictures.mjs",
     "compare": "node compare/build.mjs && node compare/measure.mjs"
   },
   "peerDependencies": {
