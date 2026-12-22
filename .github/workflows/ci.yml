@@ -27,16 +27,5 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # The fixes that live charts need are in no release of sinter yet (0.24.0 is the latest): this commit has them.
-      # With the next release, raise the version in package.json and delete these two steps.
-      - uses: actions/checkout@v4
-        with:
-          repository: tiaforge/sinter
-          ref: 4082f1ae781a88078b3975326549f324b42253da
-          path: .sinter-main
-      - run: |
-          (cd .sinter-main && npm ci && npm run build && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP")
-          rm -rf .sinter-main
-          npm install --no-save "$RUNNER_TEMP"/tiaforge-ui-sinter-*.tgz
       - run: npm run typecheck
       - run: npm test

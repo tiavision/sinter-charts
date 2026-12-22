@@ -1,12 +1,9 @@
 # sinter-charts
 
 Line, area, bar, pie, doughnut, scatter and bubble charts for [sinter](https://github.com/tiaforge/sinter), drawn as SVG by the build, the early script or the
-page, whichever knows the data first. An early version: private, not published.
+page, whichever knows the data first. An early version, not on npm yet.
 
-**Needs a sinter newer than 0.24.0.** With 0.24.0, lists nested inside an `<svg>` render nothing in the browser
-([tiaforge/sinter#194](https://github.com/tiaforge/sinter/pull/194)), so charts whose data arrives or changes there have no
-bars, dots and tooltip values, and charts the build draws ship JavaScript
-([tiaforge/sinter#196](https://github.com/tiaforge/sinter/pull/196)).
+Needs sinter 0.25.0 or newer.
 
 ## Using it in an app
 
@@ -394,6 +391,3 @@ npx playwright install chromium
 npm run typecheck
 npm test
 ```
-
-Some tests fail with sinter 0.24.0, for the reasons above. Until the fixes are released, use a checkout of sinter
-that has them: `npm ci && npm run build` there, then `npm link <path to it>` here.

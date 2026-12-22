@@ -29,10 +29,10 @@
     "compare": "node compare/build.mjs && node compare/measure.mjs"
   },
   "peerDependencies": {
-    "@tiaforge-ui/sinter": ">=0.24.0 <1"
+    "@tiaforge-ui/sinter": ">=0.25.0 <1"
   },
   "devDependencies": {
-    "@tiaforge-ui/sinter": "0.24.0",
+    "@tiaforge-ui/sinter": "0.25.0",
     "@types/jsdom": "30.0.0",
     "@types/node": "^26.6.6",
     "chart.js": "4.6.3",
