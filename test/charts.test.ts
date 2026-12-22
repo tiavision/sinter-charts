@@ -43,7 +43,7 @@ test('charts over a file are SVG in the HTML, tooltips and table included, and t
 test('a live chart has one tooltip, which follows the pointer and the data, and rows only while its table is open', () => app(
   { 'index.html': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title></head>
 <body data-sn-state="{ rows: [{ t: 'a', v: 1 }, { t: 'b', v: 2 }, { t: 'c', v: null }] }">
-  <button data-sn-on-click="rows = [{ t: 'd', v: 4 }, { t: 'e', v: 5000 }]"></button>
+  <button data-sn-on-click="rows = [{ t: 'd', v: 4 }, { t: 'e', v: 5000.1234 }]"></button>
   <chart-plot data-sn-with="{ plot: charts.line(rows, { x: 't', y: 'v' }), label: 'Live' }"></chart-plot>
 </body></html>` },
   async (dist) => {
@@ -55,21 +55,22 @@ test('a live chart has one tooltip, which follows the pointer and the data, and 
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage(), tips = page.locator('.tip'), rows = page.locator('tbody tr');
+      const text = async () => (await tips.allTextContents()).map((t) => t.replace(/\s+/g, ''));
       await page.goto(`http://localhost:${(server.address() as { port: number }).port}/`);
       const box = (await page.locator('.over').boundingBox())!;
       const point = (x: number) => page.mouse.move(box.x + box.width * x, box.y + 50);
       await point(0.45);
-      await expect.poll(() => tips.allTextContents()).toEqual(['b2v']);
+      await expect.poll(() => text()).toEqual(['b2v']);
       await point(0.98);
-      await expect.poll(() => tips.allTextContents()).toEqual(['c–v']);
+      await expect.poll(() => text()).toEqual(['c–v']);
       // new data under a pointer that stays
       await page.evaluate(() => document.querySelector('button')!.click());
-      await expect.poll(() => tips.allTextContents()).toEqual(['e5,000v']);
+      await expect.poll(() => text()).toEqual(['e5,000.12v']);
       await page.mouse.move(0, 0);
       await expect.poll(() => tips.count()).toBe(0);
       expect(await rows.count()).toBe(0);
       await page.locator('summary').click();
-      await expect.poll(() => rows.allTextContents()).toEqual(['d4', 'e5,000']);
+      await expect.poll(() => rows.allTextContents()).toEqual(['d4', 'e5,000.12']);
       await page.locator('summary').click();
       await expect.poll(() => rows.count()).toBe(0);
     } finally { await browser.close(); server.close(); }
@@ -84,7 +85,6 @@ test('the fixture page checks with no error and no warning', () => {
 test('a missing value is a gap in a line, not a zero', () => {
   const p = line([{ t: 'a', v: 1 }, { t: 'b', v: null }, { t: 'c', v: 3 }, { t: 'd', v: 4 }], { x: 't', y: 'v' });
   expect(p.series[0]!.path).toBe('M0 75M66.67 25L100 0');
-  expect(p.bands[1]!.marks[0]).toMatchObject({ y: null, text: '–' });
 });
 
 test('a long line keeps every peak, both ends and its gaps, in few points', () => {

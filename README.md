@@ -16,7 +16,9 @@ and tooltip values are missing. Charts the build draws work with 0.24.0.
   it folds at build time. The fields are typed by the rows: a misspelled one is `SN208`.
 - `<chart-plot>` draws it. Positions are percentages, so it is responsive without a `ResizeObserver`. Where the build
   knows the data, every point's tooltip is in the HTML and shown with `:hover`, with no script. Where data arrives or
-  changes in the browser, a small script fills one tooltip, and the table's rows only while it is open.
+  changes in the browser, there is one tooltip, and the table's rows only while it is open.
+- The layout is the only TypeScript. Tooltips, the table and the pointer are sinter markup: state, handlers and bindings,
+  no component script.
 - Colors: `--chart-1` … `--chart-4`, `--chart-surface`; height: `--chart-height`.
 
 ## Compared with Chart.js
@@ -28,13 +30,13 @@ measures them. Medians of 5 loads in Chromium with a 412px viewport, 1.6 Mbit/s,
 
 | Two charts on a page | sinter-charts | Chart.js |
 | --- | --- | --- |
-| Data from a file: JavaScript, gzip | 0 kB | 78 kB |
-| Data from a file: charts on screen | 0.43 s | 1.12 s |
-| Data from an API: JavaScript, gzip | 26 kB | 78 kB |
-| Data from an API: charts on screen | 0.90 s | 1.08 s |
-| API data embedded by the server: charts on screen | 0.50 s | 1.20 s |
+| Data from a file: JavaScript, gzip | 0 kB | 80 kB |
+| Data from a file: charts on screen | 0.42 s | 1.13 s |
+| Data from an API: JavaScript, gzip | 25 kB | 80 kB |
+| Data from an API: charts on screen | 0.86 s | 1.02 s |
+| API data embedded by the server: charts on screen | 0.48 s | 1.09 s |
 
-Of the 78 kB, about 63 are Chart.js; the rest is sinter's runtime.
+Of the 80 kB, about 63 are Chart.js; the rest is sinter's runtime.
 
 Every point of a line replaced (desktop speed, medians of 60 updates). "Tuned" is Chart.js set up as its
 [performance guide](https://www.chartjs.org/docs/latest/general/performance.html) says: prepared data, a linear axis with
@@ -42,17 +44,17 @@ known ends, decimation, no label measuring (`compare/chartjs/src/components/tune
 
 | Main thread, until the frame is done | sinter-charts | Chart.js | Chart.js, tuned |
 | --- | --- | --- | --- |
-| 12 points | 1.4 ms | 3.6 ms | 3.4 ms |
-| 100 points | 1.5 ms | 3.9 ms | 3.3 ms |
-| 1,000 points | 2.3 ms | 10.9 ms | 8 ms |
-| 10,000 points | 7.3 ms | 37 ms | 13.6 ms |
+| 12 points | 1.3 ms | 3.7 ms | 3.3 ms |
+| 100 points | 1.3 ms | 4.1 ms | 3.2 ms |
+| 1,000 points | 1.9 ms | 11.9 ms | 7.7 ms |
+| 10,000 points | 4.7 ms | 40 ms | 13.8 ms |
 
 | CPU of the whole browser per update | sinter-charts | Chart.js | Chart.js, tuned |
 | --- | --- | --- | --- |
-| 12 points | 6 ms | 9.5 ms | 9 ms |
-| 100 points | 7.5 ms | 9 ms | 8 ms |
-| 1,000 points | 14.5 ms | 18 ms | 13 ms |
-| 10,000 points | 21 ms | 51 ms | 20 ms |
+| 12 points | 5.5 ms | 10 ms | 9 ms |
+| 100 points | 7 ms | 8.5 ms | 8 ms |
+| 1,000 points | 11 ms | 18.5 ms | 12.5 ms |
+| 10,000 points | 20 ms | 52.5 ms | 20 ms |
 
 The second table includes drawing the pixels on other threads, measured without a GPU. A line of more than 2,000 points
 is drawn from the lowest and highest point of each of 1,000 columns, so every peak stays. The number is fixed, since the
@@ -62,7 +64,7 @@ build does not know a chart's width: a very noisy line shows hairline gaps when 
 
 - Tooltips are pointer only; the table is what a keyboard or a screen reader has.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
-- A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.02; Chart.js: 0).
+- A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; Chart.js: 0).
 - No time scale (rows are evenly spaced), stacking, areas, pies, locale number formats or more than four series colors.
 
 ## Working on it

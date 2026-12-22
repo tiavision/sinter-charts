@@ -1,8 +1,17 @@
-<!-- Tooltip and table of a chart whose data arrives or changes in the browser: one tooltip, and rows only while the table is open (chart-live.ts). -->
+<!--
+  Tooltip and table of a chart whose data arrives or changes in the browser: one tooltip, for the row the pointer is
+  nearest to, and rows only while the table is open. `at` is the pointer's place across the plot, from 0 to 1.
+-->
 <template data-sn-props="{ plot: Plot }">
-  <div data-sn-state="{ tip: null, rows: [] }">
-    <svg class="over" aria-hidden="true" data-sn-ref="over"><rect width="100%" height="100%" fill="transparent"></rect><template data-sn-if="tip"><chart-tip data-sn-with="{ band: tip }"></chart-tip></template></svg>
-    <details data-sn-ref="table"><summary>Show as table</summary><chart-table data-sn-with="{ labels: plot.scale.labels, rows }"></chart-table></details>
+  <div data-sn-state="{ at: null, open: false }">
+    <svg class="over" aria-hidden="true"
+         data-sn-on-pointermove="at = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width"
+         data-sn-on-pointerdown="at = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width"
+         data-sn-on-pointerleave="at = null">
+      <rect width="100%" height="100%" fill="transparent"></rect>
+      <template data-sn-if="at !== null && plot.n"><chart-tip data-sn-with="{ plot, i: Math.max(0, Math.min(plot.n - 1, plot.kind === 'bar' ? Math.floor(at * plot.n) : Math.round(at * (plot.n - 1)))) }"></chart-tip></template>
+    </svg>
+    <details data-sn-on-toggle="open = $el.open"><summary>Show as table</summary><template data-sn-if="open"><chart-table data-sn-with="{ plot }"></chart-table></template></details>
   </div>
 </template>
 
