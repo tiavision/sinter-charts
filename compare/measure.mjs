@@ -79,18 +79,21 @@ for (const [name, path, data] of [['static', '/static/', false], ['API', '/remot
   }
 }
 
-// a click that replaces every point: until the frame that shows it is done
-for (const app of ['sinter', 'chartjs']) {
+// a click that replaces every point. `main`: the main thread, until the frame that shows it is done. `cpu`: all of the
+// browser's processes per update, drawing the pixels on other threads included. The charts take turns, in three rounds.
+const cdp = await browser.newBrowserCDPSession();
+const cpu = async () => (await cdp.send('SystemInfo.getProcessInfo')).processInfo.reduce((n, p) => n + p.cpuTime, 0) * 1000;
+const charts = [['sinter', 'sinter', '/live/'], ['chartjs', 'chartjs', '/live/'], ['chartjs tuned', 'chartjs', '/tuned/']];
+const samples = {};
+for (let round = 0; round < 3; round++) for (const [name, app, path] of charts) {
   const s = await serve(app, false), page = await browser.newPage({ viewport: { width: 900, height: 700 } });
-  await page.goto(s.url + '/live/');
+  await page.goto(s.url + path);
   await page.waitForTimeout(500);
   for (const n of [12, 100, 1000, 10000]) {
-    const times = await page.evaluate(async ({ n, runs }) => {
-      const button = [...document.querySelectorAll('button')].find((b) => b.textContent === String(n));
-      const painted = () => new Promise((r) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }));
-      const out = [];
-      for (let i = 0; i < runs + 3; i++) {
-        await painted(); await new Promise((r) => setTimeout(r, 30));
+    const run = (runs) => page.evaluate(async ({ n, runs }) => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent === String(n)), out = [];
+      for (let i = 0; i < runs; i++) {
+        await new Promise((r) => setTimeout(r, 30));
         // from the start of a frame, so waiting for the next one is not counted
         await new Promise((r) => requestAnimationFrame(r));
         const c = new MessageChannel(), done = new Promise((r) => { c.port1.onmessage = r; });
@@ -100,13 +103,20 @@ for (const app of ['sinter', 'chartjs']) {
         c.port2.postMessage(0); await done;
         out.push(performance.now() - t);
       }
-      return out.slice(3);
-    }, { n, runs: 15 });
-    const nodes = await page.evaluate(() => document.querySelectorAll('figure *').length);
-    (results.update[n] ??= {})[app] = { ms: Math.round(median(times) * 10) / 10, nodes };
-    console.log('update', String(n).padEnd(6), app.padEnd(8), results.update[n][app]);
+      return out;
+    }, { n, runs });
+    await run(3);
+    const before = await cpu(), times = await run(20);
+    await page.waitForTimeout(100);
+    const k = ((samples[n] ??= {})[name] ??= { main: [], cpu: [] });
+    k.main.push(...times); k.cpu.push(((await cpu()) - before) / times.length);
   }
+  if (round === 0) await page.screenshot({ path: join(OUT, `${name.replace(' ', '-')}-10000.png`) });
   await page.close(); s.close();
+}
+for (const [n, by] of Object.entries(samples)) for (const [name, k] of Object.entries(by)) {
+  const r = (results.update[n] ??= {})[name] = { main: Math.round(median(k.main) * 10) / 10, cpu: Math.round(median(k.cpu) * 10) / 10 };
+  console.log('update', n.padEnd(6), name.padEnd(14), r);
 }
 
 for (const app of ['sinter', 'chartjs']) {

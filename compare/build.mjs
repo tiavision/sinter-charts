@@ -5,8 +5,8 @@ import { build } from 'vite';
 import sinter from '@tiaforge-ui/sinter/vite';
 
 const HERE = import.meta.dirname;
-const pages = ['static', 'remote', 'live'];
-for (const app of ['sinter', 'chartjs']) {
+const apps = { sinter: ['static', 'remote', 'live'], chartjs: ['static', 'remote', 'live', 'tuned'] };
+for (const [app, pages] of Object.entries(apps)) {
   const root = join(HERE, app);
   const scope = join(root, 'node_modules/@tiaforge-ui');
   rmSync(join(root, 'node_modules'), { recursive: true, force: true });

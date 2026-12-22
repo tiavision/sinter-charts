@@ -36,14 +36,27 @@ measures them. Medians of 5 loads in Chromium with a 412px viewport, 1.6 Mbit/s,
 
 Of the 78 kB, about 63 are Chart.js; the rest is sinter's runtime.
 
-| Every point replaced: main-thread time until the frame is done (no slowdown) | sinter-charts | Chart.js |
-| --- | --- | --- |
-| 12 points | 1.7 ms | 4 ms |
-| 100 points | 1.8 ms | 5 ms |
-| 1,000 points | 3 ms | 14 ms |
-| 10,000 points | 11 to 13 ms | 41 to 46 ms |
+Every point of a line replaced (desktop speed, medians of 60 updates). "Tuned" is Chart.js set up as its
+[performance guide](https://www.chartjs.org/docs/latest/general/performance.html) says: prepared data, a linear axis with
+known ends, decimation, no label measuring (`compare/chartjs/src/components/tuned-chart.ts`).
 
-Chart.js has options for large data (`parsing: false`, decimation) that the comparison does not use.
+| Main thread, until the frame is done | sinter-charts | Chart.js | Chart.js, tuned |
+| --- | --- | --- | --- |
+| 12 points | 1.4 ms | 3.6 ms | 3.4 ms |
+| 100 points | 1.5 ms | 3.9 ms | 3.3 ms |
+| 1,000 points | 2.2 ms | 11.5 ms | 8.1 ms |
+| 10,000 points | 7.3 ms | 35 ms | 13.8 ms |
+
+| CPU of the whole browser per update | sinter-charts | Chart.js | Chart.js, tuned |
+| --- | --- | --- | --- |
+| 12 points | 6 ms | 9.5 ms | 9 ms |
+| 100 points | 7.5 ms | 9 ms | 8 ms |
+| 1,000 points | 14 ms | 17.5 ms | 13 ms |
+| 10,000 points | 35 ms | 49.5 ms | 21 ms |
+
+The second table includes drawing the pixels on other threads, measured without a GPU: an SVG line of thousands of points
+costs more to draw than a canvas one. `sinter-charts` draws a line of more than 4,000 points from each column's first,
+lowest, highest and last point.
 
 ## What is missing
 

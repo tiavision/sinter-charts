@@ -5,6 +5,8 @@ import type { Band, Bar, Kind, Options, Plot, Scale, Tick } from './sinter.types
 /** A chart the build draws has a tooltip per point in its HTML, up to this many. */
 const BANDS_MAX = 200;
 const X_LABELS = 6;
+/** How many columns a long line is drawn in. */
+const COLUMNS = 1000;
 
 const pct = (n: number) => Math.round(n * 100) / 100;
 const number = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -66,15 +68,13 @@ const layout = recent((cells, labels, kind) => {
   return {
     kind,
     series: labels.map((label, k) => {
-      let path = '', pen = false;
       const bars: Bar[] = [];
+      if (kind === 'line') return { label, path: pathOf(n, (i) => value(i, k), X, Y), bars };
       for (let i = 0; i < n; i++) {
         const v = value(i, k);
-        if (v === null) { pen = false; continue; } // a gap, not a zero
-        if (kind === 'line') { path += `${pen ? 'L' : 'M'}${X(i)} ${Y(v)}`; pen = true; }
-        else bars.push({ x: pct(i * slot + (slot - group) / 2 + k * one + one * 0.04), w: pct(one * 0.92), y: Math.min(Y(v), zero), h: pct(Math.abs(Y(v) - zero)) });
+        if (v !== null) bars.push({ x: pct(i * slot + (slot - group) / 2 + k * one + one * 0.04), w: pct(one * 0.92), y: Math.min(Y(v), zero), h: pct(Math.abs(Y(v) - zero)) });
       }
-      return { label, path, bars };
+      return { label, path: '', bars };
     }),
     yTicks,
     xTicks: Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), text: cells[j * every * width] as string })),
@@ -82,6 +82,24 @@ const layout = recent((cells, labels, kind) => {
     scale,
   };
 });
+
+/**
+ * A line's path, a missing value a gap in it. Past `COLUMNS * 4` points, only each column's first, lowest, highest and
+ * last are in it: at up to `COLUMNS` pixels wide that draws the same line, and the browser has far less to draw.
+ */
+function pathOf(n: number, value: (i: number) => number | null, X: (i: number) => number, Y: (v: number) => number): string {
+  const size = n > COLUMNS * 4 ? n / COLUMNS : 1;
+  let path = '', pen = false;
+  for (let i = 0; i < n; ) {
+    if (value(i) === null) { pen = false; i++; continue; }
+    const first = i, end = Math.max(i + 1, Math.min(n, Math.ceil((Math.floor(i / size) + 1) * size)));
+    let low = i, high = i;
+    for (let v; i < end && (v = value(i)) !== null; i++) { if (v < value(low)!) low = i; if (v > value(high)!) high = i; }
+    let last = -1;
+    for (const j of [first, Math.min(low, high), Math.max(low, high), i - 1]) if (j > last) { path += `${pen ? 'L' : 'M'}${X(j)} ${Y(value(j)!)}`; pen = true; last = j; }
+  }
+  return path;
+}
 
 /** The point under the pointer: `at` from 0 (the plot's left edge) to 1 */
 export function indexAt({ kind, cells, labels }: Scale, at: number): number {
