@@ -357,8 +357,8 @@ charts.bar(visits, { x: 'month', y: [
 
 </td></tr></table>
 
-- The page says its `color-scheme` (`:root { color-scheme: light dark }`, or `light`): a build for browsers without
-  `light-dark()`, Vite's default, reads it, and without one the default colors are missing.
+- The default colors follow the page's CSS `color-scheme` (`:root { color-scheme: light dark }`); without one they are the
+  light ones.
 - The default colors are chosen for color-blind readers next to each other; your own are not checked. Past three groups in a
   scatter chart, some of the defaults are hard to tell apart too.
 - Lines of more than 1,500 points are drawn for a width of 2px: thinner ones can show gaps in a wide chart.

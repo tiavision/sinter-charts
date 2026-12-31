@@ -427,6 +427,13 @@ test('dates of an app\'s own work in a chart the build draws, with JavaScript', 
       await expect.poll(() => page.locator('.x').allTextContents()).toEqual(['December', 'January', 'February', 'March']);
       expect(await page.locator('.tip .strong').first().textContent()).toBe('Monday, November 3, 2025');
       expect(await page.locator('tbody th').first().textContent()).toBe('Monday, November 3, 2025');
+      // the page sets no color-scheme: the light colors, also where the visitor's system is dark
+      const stroke = () => page.locator('.line, path').first().evaluate((e) => getComputedStyle(e).stroke);
+      expect(await stroke()).toBe('rgb(37, 125, 224)');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      expect(await stroke()).toBe('rgb(37, 125, 224)');
+      await page.addStyleTag({ content: '.chart { --chart-1: crimson }' });
+      expect(await stroke()).toBe('rgb(220, 20, 60)');
     } finally { await close(); }
   },
 ));

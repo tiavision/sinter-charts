@@ -78,7 +78,7 @@ function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unk
 }
 
 /** the `k`-th series, in its own color or its place's (<chart-plot> has them); past eight, gray */
-const series = (k: number, label: string, more: Partial<Series> = {}): Series => ({ label, color: `var(--s${k}, gray)`, share: null, path: '', area: '', bars: [], ...more });
+const series = (k: number, label: string, more: Partial<Series> = {}): Series => ({ label, color: `var(--chart-s${k}, gray)`, share: null, path: '', area: '', bars: [], ...more });
 
 /** What all charts have; `formats` are the fields', `x` and `y` the axes'. The tooltip is as wide as its longest line, about 0.6em a character: no text is measured. A date is longer in words than its title. */
 function plot(cells: Cells, labels: readonly string[], formats: readonly Format[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
