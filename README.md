@@ -263,8 +263,8 @@ charts.bar(visits, {
 
 | Chart | Call |
 | --- | --- |
-| Line | `charts.line(rows, { x, y, time, zero, min, max, format })` |
-| Area | `charts.area(rows, { x, y, time, stacked, min, max, format })` |
+| Line | `charts.line(rows, { x, y, time, dates, zero, min, max, format })` |
+| Area | `charts.area(rows, { x, y, time, dates, stacked, min, max, format })` |
 | Bars | `charts.bar(rows, { x, y, stacked, horizontal, min, max, format })` |
 | Bars and lines | `charts.bar(rows, { x, y: ['visits', { key: 'goal', line: true }] })` |
 | Pie, doughnut | `charts.pie(rows, { x, y, format })`, `charts.doughnut(rows, { x, y, format })`: `x` names the slices |
@@ -284,6 +284,11 @@ charts.bar(visits, {
   unit: `{ style: 'currency', currency: 'EUR' }`, `{ style: 'percent' }` (0.25 is 25%), `{ minimumFractionDigits: 2 }`,
   `{ suffix: ' kWh' }`. It is the chart's or a field's own; the axis has the one all its fields share, else the chart's.
   An axis leaves out the decimals of whole numbers (€50). In a scatter chart each field has its own.
+- `dates`, with `time: true`: how dates are written, `axis` below the plot and `tip` in the tooltip and the table, each the
+  options of [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options)
+  but its time zone: `{ axis: { month: 'short', year: '2-digit' }, tip: { dateStyle: 'full' } }`. The labels stay where they
+  are, so name a unit as small as their steps, or two of them read the same. These dates are written in the browser: sinter's
+  `date()`, which the build can run, has only four styles. So a chart over a file needs JavaScript with it.
 - Numbers and dates are in the page's language, through sinter's `number()` and `date()`. Give the page a `<html lang>`:
   without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
   about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
@@ -352,6 +357,8 @@ charts.bar(visits, { x: 'month', y: [
 
 </td></tr></table>
 
+- The page says its `color-scheme` (`:root { color-scheme: light dark }`, or `light`): a build for browsers without
+  `light-dark()`, Vite's default, reads it, and without one the default colors are missing.
 - The default colors are chosen for color-blind readers next to each other; your own are not checked. Past three groups in a
   scatter chart, some of the defaults are hard to tell apart too.
 - Lines of more than 1,500 points are drawn for a width of 2px: thinner ones can show gaps in a wide chart.

@@ -1,7 +1,7 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
 import { dateFormat, timeOf, timeTicks } from './time.js';
-import type { AreaOptions, Bar, BarField, BarOptions, Cells, Field, Format, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
+import type { AreaOptions, Bar, BarField, BarOptions, Cells, DateFormat, Dates, Field, Format, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
@@ -42,6 +42,15 @@ function extra(format: Format): number {
   return unit + (format.suffix?.length ?? 0);
 }
 
+const inUTC = (f: DateFormat) => ({ ...f, timeZone: 'UTC' });
+
+/** About how long a date is, as `extra`: in most languages, so rather too long. */
+function dateLength(f: DateFormat): number {
+  const name = (part: string | undefined, long: number) => (!part ? 0 : part === 'long' ? long : part === 'short' ? 6 : 3);
+  return (f.dateStyle ? { full: 32, long: 20, medium: 14, short: 10 }[f.dateStyle] : 0) + (f.timeStyle ? (f.timeStyle === 'short' ? 10 : 14) : 0)
+    + name(f.weekday, 12) + name(f.month, 12) + (f.day ? 4 : 0) + (f.year ? 6 : 0) + (f.hour ? 6 : 0) + (f.minute ? 3 : 0) + (f.second ? 3 : 0);
+}
+
 /** `charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] })` */
 export function line<T extends object>(rows: Rows<T>, options: LineOptions<T>): Plot { return axes(rows, options, 'line'); }
 
@@ -77,16 +86,16 @@ function plot(cells: Cells, labels: readonly string[], formats: readonly Format[
   let title = 0;
   for (let i = 0; i < cells.length; i += width) title = Math.max(title, String(cells[i]).length);
   return {
-    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: null, low: 0, high: 1,
+    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], dates: {}, times: [], places: [], spots: [], total: null, low: 0, high: 1,
     cells, labels, formats: formats.map((f) => written(f, digits)), xFormat: PLAIN, yFormat: PLAIN,
-    tipWidth: Math.ceil((3.375 + 0.585 * Math.max(title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1 + Math.max(...formats.map(extra)))) * 8) / 8,
+    tipWidth: Math.ceil((3.375 + 0.585 * Math.max(more.dates?.tip ? dateLength(more.dates.tip as DateFormat) : title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1 + Math.max(...formats.map(extra)))) * 8) / 8,
     ...more,
   };
 }
 
-interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean; stacked?: boolean; horizontal?: boolean; zero?: boolean }
+interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates }
 
-function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
+function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format, dates = {} }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
   const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf), formats = fields.map((f) => formatOf(f, format));
   // which series are lines, and which of the bars side by side the others are
   const isLine = fields.map((f) => kind === 'line' || (!horizontal && typeof f === 'object' && 'line' in f && f.line));
@@ -140,6 +149,7 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
     dense: n > DENSE_LINE,
     gutter: gutter(yTicks, horizontal ? {} : shared),
     xTicks: horizontal ? values : names,
+    dates: { ...(dates.axis ? { axis: inUTC(dates.axis) } : {}), ...(dates.tip ? { tip: inUTC(dates.tip) } : {}) }, times,
     places: times.map((_, i) => X(i)),
     series: labels.map((label, k) => {
       const f = fields[k]!, own = typeof f === 'object' && 'color' in f && f.color ? { color: f.color } : {};

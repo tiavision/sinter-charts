@@ -14,6 +14,10 @@ export type Field<T extends object> = KeyOf<T, number> | { key: KeyOf<T, number>
 /** a series of a line, an area or a bar chart; `color` is any CSS color, and stays with the series wherever it is in the list */
 export type SeriesField<T extends object> = Field<T> | { key: KeyOf<T, number>; label?: string; format?: Format; color?: string };
 
+/** `Intl.DateTimeFormat`'s options, without a time zone: a chart's times are in UTC. `{ month: 'short', year: '2-digit' }` */
+export type DateFormat = Omit<Intl.DateTimeFormatOptions, 'timeZone' | 'timeZoneName'>;
+/** How a time axis writes its dates: `axis` below the plot, `tip` in the tooltip and the table. Either without the other is as without `dates`. */
+export interface Dates { axis?: DateFormat; tip?: DateFormat }
 /** The axis with the values: it reaches at least from `min` to `max`, further where a value is, to the next round number. */
 export interface ValueAxis {
   min?: number;
@@ -27,7 +31,7 @@ export interface Options<T extends object> extends ValueAxis {
   y: SeriesField<T> | readonly SeriesField<T>[];
 }
 /** `time`: `x` is an ISO date or time, or ms: rows are as far apart as their times, which are shown in UTC */
-export type TimeOptions<T extends object> = (Options<T> & { time?: false }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true });
+export type TimeOptions<T extends object> = (Options<T> & { time?: false; dates?: undefined }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true; dates?: Dates });
 /** `zero: false`: the axis fits the values, and need not start at zero. Only of lines: an area and a bar show a value by their size. */
 export type LineOptions<T extends object> = TimeOptions<T> & { zero?: boolean };
 /** `stacked`: each series on top of the one before; for values from zero up */
@@ -59,8 +63,8 @@ export interface ScatterOptions<T extends object> {
 }
 
 export type Kind = 'line' | 'bar' | 'pie' | 'scatter';
-/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`. */
-export interface Tick { at: number; value: string | number; day: string; line: boolean }
+/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`; `time`: in ms, of a tick on a time axis. */
+export interface Tick { at: number; value: string | number; day: string; time?: number; line: boolean }
 export interface Bar { x: number; y: number; w: number; h: number }
 /** A slice's middle or a point: `r` in px, `k` its color, `row` its row in `cells`; a slice's `end` in turns, `share` of the whole */
 export interface Spot { x: number; y: number; r: number; k: number; row: number; end: number; share: number | null }
@@ -81,6 +85,10 @@ export interface Plot {
   series: Series[];
   yTicks: Tick[];
   xTicks: Tick[];
+  /** the app's own way to write the dates, as Intl's options */
+  dates: { axis?: Intl.DateTimeFormatOptions; tip?: Intl.DateTimeFormatOptions };
+  /** each row's time on a time axis, in ms */
+  times: number[];
   /** where each row is on a time axis; empty where rows are evenly spaced */
   places: number[];
   /** of a pie and a scatter chart */
