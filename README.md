@@ -452,19 +452,20 @@ charts.bar(visits, { x: 'month', y: [
 [islands.md](https://github.com/tiaforge/sinter/blob/main/docs/islands.md) shows it; Chart.js is tree-shaken and has its
 animation off. `npm run compare` builds and measures them. Medians of 5 loads in Chromium with a 412px viewport,
 1.6 Mbit/s, 150 ms latency, 4x CPU slowdown (2026-12-31). The JavaScript is what the charts add: a page over the same API without
-a chart has 17 kB, sinter's runtime and the app's own, which is not counted.
+a chart has 17 kB, sinter's runtime and the app's own, which is not counted. Each page is built as an app of its own.
 
 | Two charts on a page | sinter-charts | uPlot | Chart.js |
 | --- | --- | --- | --- |
-| Data from a file: JavaScript, gzip | 0 kB | 38 kB | 87 kB |
-| Data from a file: charts on screen | 0.42 s | 0.68 s | 1.01 s |
-| Data from an API: JavaScript, gzip | 25 kB | 21 kB | 71 kB |
-| Data from an API: charts on screen | 0.65 s | 0.73 s | 1.05 s |
-| API data embedded by the server: charts on screen | 0.53 s | 0.68 s | 1.00 s |
+| Data from a file: JavaScript, gzip | 0 kB | 31 kB | 72 kB |
+| Data from a file: charts on screen | 0.40 s | 0.63 s | 0.93 s |
+| Data from an API: JavaScript, gzip | 19 kB | 16 kB | 57 kB |
+| Data from an API: charts on screen | 0.57 s | 0.70 s | 0.99 s |
+| API data embedded by the server: charts on screen | 0.53 s | 0.64 s | 0.92 s |
 
 A chart is on screen once its data is drawn, not only its axes. With data from a file, the other two bring sinter's runtime with them,
-as they need a script there: it is counted, and the page with sinter-charts has none. About 10 of the 25 kB are the early script, which
-draws the charts before the page's own code has loaded.
+as they need a script there: it is counted, and the page with sinter-charts has none. About 9 of the 19 kB are for the early script, which
+draws the charts before the page's own code has loaded. `sinter({ firstPaint: { draw: false } })` leaves it out, for the whole app:
+the charts are then on screen about 0.07 s later. With the data embedded by the server, the charts add 22 kB.
 
 Every point of a line replaced (desktop speed, 2026-12-22, medians of 60 updates, of 30 for 100,000 points; making the new data is
 included, most of the time at 100,000). "Tuned" is Chart.js set up as its
