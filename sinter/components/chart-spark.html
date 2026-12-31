@@ -1,0 +1,28 @@
+<!--
+  chart-spark: a line as small as a word, without axes: next to a number, or in a table's row.
+  <chart-spark data-sn-with="{ plot: charts.spark(visits, { y: 'visits' }), label: 'Visits, rising since May' }"></chart-spark>
+
+  It has no tooltip and no table, so `label` says what it shows. Its size is in em, so it follows its text.
+-->
+<template data-sn-props="{ plot: Spark; label: string }">
+  <svg class="spark" role="img" viewBox="0 0 100 100" preserveAspectRatio="none" data-sn-attr="{ 'aria-label': label, color: plot.color }">
+    <template data-sn-if="plot.area"><path class="area" data-sn-attr="{ d: plot.area }"></path></template>
+    <path class="line" vector-effect="non-scaling-stroke" data-sn-attr="{ d: plot.path }"></path>
+    <path class="line end" vector-effect="non-scaling-stroke" data-sn-attr="{ d: plot.end }"></path>
+  </svg>
+</template>
+
+<style>
+  /*
+      --chart-spark-width       6em
+      --chart-spark-height      1.25em
+      --chart-spark-line-width  1.5px
+      --chart-1, --chart-area-opacity   as in <chart-plot>
+  */
+  @property --chart-s0 { syntax: '<color>'; inherits: true; initial-value: #257de0; }
+  .spark { --chart-s0: var(--chart-1, light-dark(#257de0, #338ced)); display: inline-block; vertical-align: middle; overflow: visible; inline-size: var(--chart-spark-width, 6em); block-size: var(--chart-spark-height, 1.25em); }
+  .spark:not([color]) { color: var(--chart-s0); }
+  .line { fill: none; stroke: currentColor; stroke-width: var(--chart-spark-line-width, 1.5px); stroke-linejoin: round; stroke-linecap: round; }
+  .end { stroke-width: calc(var(--chart-spark-line-width, 1.5px) * 3); }
+  .area { fill: currentColor; opacity: var(--chart-area-opacity, 0.2); }
+</style>

@@ -273,19 +273,51 @@ charts.bar(sales, {
 ```
 
 </td>
+<td width="50%" valign="top">
+
+**A target, and titles**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/target-dark.png"><img alt="Bars with a line at the target and titles on both axes" src="docs/pictures/target-light.png" width="400"></picture>
+
+```js
+charts.bar(visits, {
+  x: 'month',
+  y: 'visits',
+  lines: [{ y: 8000, label: 'target' }],
+  xTitle: '2026',
+  yTitle: 'visits',
+})
+```
+
+</td>
 </tr>
 </table>
+
+### Sparklines
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/spark-dark.png"><img alt="A line of text with two sparklines" src="docs/pictures/spark-light.png" width="400"></picture>
+
+A line as small as a word, for a number's trend beside it or in a table's row. `<chart-spark>` draws what `charts.spark` lays out, from
+rows and a field or from a list of numbers:
+
+```html
+<chart-spark data-sn-with="{ plot: charts.spark(visits, { y: 'visits' }), label: 'Visits, rising' }"></chart-spark>
+<chart-spark data-sn-with="{ plot: charts.spark(server.load, { area: true, color: 'crimson' }), label: 'Load' }"></chart-spark>
+```
+
+It fits its values, and ends in a dot at the last one. `zero: true` starts it at zero, and `area: true` does so too and fills it. It has no
+tooltip and no table, so its `label`, which a screen reader reads, should say what it shows.
 
 ## Options
 
 | Chart | Call |
 | --- | --- |
-| Line | `charts.line(rows, { x, y, time, dates, zero, min, max, format })` |
-| Area | `charts.area(rows, { x, y, time, dates, stacked, min, max, format })` |
-| Bars | `charts.bar(rows, { x, y, time, dates, stacked, horizontal, min, max, format })` |
+| Line | `charts.line(rows, { x, y, time, dates, zero, min, max, lines, format })` |
+| Area | `charts.area(rows, { x, y, time, dates, stacked, min, max, lines, format })` |
+| Bars | `charts.bar(rows, { x, y, time, dates, stacked, horizontal, min, max, lines, format })` |
 | Bars and lines | `charts.bar(rows, { x, y: ['visits', { key: 'goal', line: true }] })` |
 | Pie, doughnut | `charts.pie(rows, { x, y, format })`, `charts.doughnut(rows, { x, y, format })`: `x` names the slices |
-| Scatter, bubbles | `charts.scatter(rows, { x, y, by, title, size })`: a color per value of `by`, a bubble's area is `size` |
+| Scatter, bubbles | `charts.scatter(rows, { x, y, by, title, size, lines })`: a color per value of `by`, a bubble's area is `size` |
 
 - `y` of a line, an area or bars is a field or a list of them. A field is its name, or `{ key, label, color, format }`.
 - `time: true`: `x` is an ISO date or time, or milliseconds. Rows are sorted and as far apart as their times, the labels
@@ -300,6 +332,10 @@ charts.bar(sales, {
   a value by their size, so theirs always has the zero (`SN208`).
 - `min`, `max`: the axis reaches at least there, for a scale that ends at 100 or two charts side by side. It goes on to
   the next round number, and further where a value is: nothing is cut off.
+- `lines`: lines at values to compare with, over the data: `[{ y: 8000, label: 'target', color: 'crimson' }]`. `y` is a value,
+  so in horizontal bars the line is upright; a scatter chart also takes `{ x: 60 }`. Without a `label` it shows the value. The axis reaches to it.
+- `xTitle`, `yTitle`: what the axis of `x` and the one of the values are. A scatter chart has its fields' labels there, unless you
+  give others, or `''` for none.
 - `format`: how numbers are written on the axis, in the tooltip and in the table: the options of
   [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/NumberFormat#options),
   so currencies, percent and decimals are in the page's language too, and `suffix`, a text after the number for any other
@@ -314,6 +350,9 @@ charts.bar(sales, {
 - Numbers and dates are in the page's language, through sinter's `number()` and `date()`. Give the page a `<html lang>`:
   without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
   about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
+- With a keyboard a chart is one stop for Tab: the arrow keys go from row to row, or from point to point, and a screen reader
+  says the values. That works without a script too. There, two charts of a page with the same `label` and fields are one stop together.
+- On a page from right to left a chart still goes from left to right.
 - Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines and no time axis.
 - Each call lays a chart out: a pure function (`sinter/plot.ts`), so it folds at build time. The fields are typed by the
   rows: a misspelled one, or a text where a number belongs, is `SN208`.
@@ -347,6 +386,7 @@ chart, so a styled chart needs no JavaScript either:
 | `--chart-line-width` | of a line | `2px` |
 | `--chart-area-opacity` | of an area that is not stacked | `0.2` |
 | `--chart-bar-radius` | the corners of a bar | `2px` |
+| `--chart-spark-width`, `--chart-spark-height`, `--chart-spark-line-width` | of a sparkline | `6em`, `1.25em`, `1.5px` |
 | `--chart-tip`, `--chart-tip-border`, `--chart-tip-text` | the tooltip's colors | `--chart-surface`, the text color at 25%, the text color |
 
 A series of a line, an area or a bar chart can have its own `color`, any CSS color, `var(…)` included. It keeps it wherever
@@ -448,8 +488,7 @@ points the dots are small squares, which halves it.
 
 ## What is missing
 
-- Stacked areas are for values from zero up.
-- Tooltips are pointer only; the table is what a keyboard or a screen reader has.
+- A series of a stacked area that goes from above zero to below it is drawn as two areas, which overlap in time between the two rows.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
 - A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; uPlot and Chart.js: 0).
 - No logarithmic scale, radar charts, time zones or more than eight series colors.

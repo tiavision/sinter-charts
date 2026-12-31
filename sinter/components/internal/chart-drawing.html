@@ -5,10 +5,13 @@
   writes attributes of the elements that are there. A day's short name (Dec 3) is for pages in English, which the name of
   a month tells: an expression with $locale would run in the browser. Other languages get their short date.
   A label below the plot that has no room there has the font size 0: a class would need the chart's width, a script.
+  The lines of `lines` are over the data, and in the drawing's name for a screen reader: the table has only the rows.
   An app's own `dates` need Intl and $locale, so they are written in the browser: sinter's date() has only its four styles.
 -->
 <template data-sn-props="{ plot: Plot; label: string }">
-  <svg class="plot" role="img" data-sn-class="{ dense: plot.dense }" data-sn-attr="{ 'aria-label': label }">
+  <div class="ltr"><svg class="plot" role="img" data-sn-class="{ dense: plot.dense }" data-sn-attr="{ 'aria-label': [label, ...plot.lines.map((l) => l.label + ' ' + (l.across ? number(l.value, plot.yFormat.options) + plot.yFormat.suffix : number(l.value, plot.xFormat.options) + plot.xFormat.suffix))].join(', ') }">
+    <template data-sn-if="plot.yTitle"><text class="title" x="0" y="0" dy="-1.1667em" data-sn-text="plot.yTitle"></text></template>
+    <template data-sn-if="plot.xTitle"><text class="title middle" x="50%" y="100%" dy="3em" data-sn-text="plot.xTitle"></text></template>
     <template data-sn-for="(t, i) in plot.yTicks" data-sn-key="i"><g><template data-sn-if="t.line"><line x1="0" x2="100%" data-sn-attr="{ y1: t.at + '%', y2: t.at + '%' }"></line></template><text class="y" x="-8" dy="0.33em" data-sn-attr="{ y: t.at + '%' }" data-sn-text="typeof t.value === 'number' ? number(t.value, plot.yFormat.options) + plot.yFormat.suffix : t.day && !date('2026-12-01', 'long').includes('December') ? date(t.day, 'short') : t.value"></text></g></template>
     <template data-sn-for="(t, i) in plot.xTicks" data-sn-key="i"><g><template data-sn-if="t.line"><line y1="0" y2="100%" data-sn-attr="{ x1: t.at + '%', x2: t.at + '%' }"></line></template><template data-sn-if="plot.dates.axis"><text class="x" y="100%" dy="1.5em" data-sn-attr="{ x: t.at + '%', 'font-size': t.room ? 'clamp(0px, (var(--wide) - var(--text) * ' + t.room + ') * 999, var(--text))' : null }" data-sn-text="new Date(t.time ?? 0).toLocaleString($locale, plot.dates.axis)"></text></template><template data-sn-else><text class="x" y="100%" dy="1.5em" data-sn-attr="{ x: t.at + '%', 'font-size': t.room ? 'clamp(0px, (var(--wide) - var(--text) * ' + t.room + ') * 999, var(--text))' : null }" data-sn-text="typeof t.value === 'number' ? number(t.value, plot.xFormat.options) + plot.xFormat.suffix : t.day && !date('2026-12-01', 'long').includes('December') ? date(t.day, 'short') : t.value"></text></template></g></template>
     <template data-sn-if="plot.kind === 'bar'"><g data-sn-class="{ stacked: plot.stacked }"><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><g data-sn-attr="{ fill: s.color }"><template data-sn-for="(b, i) in s.bars" data-sn-key="i"><rect class="bar" data-sn-attr="{ x: b.x + '%', y: b.y + '%', width: b.w + '%', height: b.h + '%' }"></rect></template></g></template></g></template>
@@ -21,17 +24,26 @@
       <svg class="points" viewBox="0 0 100 100" preserveAspectRatio="none"><template data-sn-for="(s, k) in plot.series" data-sn-key="k"><path vector-effect="non-scaling-stroke" data-sn-attr="{ d: s.path, stroke: s.color }"></path></template></svg>
       <template data-sn-if="plot.labels.length > 2"><g><template data-sn-for="(s, i) in plot.spots" data-sn-key="i"><circle data-sn-attr="{ cx: s.x + '%', cy: s.y + '%', r: s.r, fill: plot.series[s.k].color, stroke: plot.series[s.k].color }"></circle></template></g></template>
     </g></template>
-  </svg>
+    <template data-sn-for="(l, i) in plot.lines" data-sn-key="i"><g class="ref" data-sn-attr="{ color: l.color }">
+      <template data-sn-if="l.across"><g><line x1="0" x2="100%" data-sn-attr="{ y1: l.at + '%', y2: l.at + '%' }"></line><text class="end" x="100%" data-sn-attr="{ y: l.at + '%', dy: l.at < 10 ? '1.1em' : '-0.4em' }" data-sn-text="l.label || number(l.value, plot.yFormat.options) + plot.yFormat.suffix"></text></g></template>
+      <template data-sn-else><g><line y1="0" y2="100%" data-sn-attr="{ x1: l.at + '%', x2: l.at + '%' }"></line><text y="0" dy="1em" data-sn-class="{ end: l.at > 50 }" data-sn-attr="{ x: l.at + '%', dx: l.at > 50 ? '-0.4em' : '0.4em' }" data-sn-text="l.label || number(l.value, plot.xFormat.options) + plot.xFormat.suffix"></text></g></template>
+    </g></template>
+  </svg></div>
 </template>
 
 <style>
-  .plot { display: block; overflow: visible; inline-size: var(--wide); block-size: var(--chart-height, 14rem); margin: 0.875rem 0 calc(var(--text) * 2.3333); margin-inline-start: var(--start); font-size: var(--text); }
+  /* a chart goes from left to right on every page: its places are counted from the left */
+  .ltr { direction: ltr; }
+  .plot { display: block; overflow: visible; inline-size: var(--wide); block-size: var(--chart-height, 14rem); margin: var(--top) 0 var(--bottom) var(--start); font-size: var(--text); }
   svg svg { overflow: visible; }
   text { fill: currentColor; opacity: 0.7; }
   .y { text-anchor: end; }
-  .x, .total { text-anchor: middle; }
+  .x, .middle, .total { text-anchor: middle; }
   .total { font-size: 1.25rem; font-weight: 600; opacity: 1; }
   line { stroke: var(--chart-grid, color-mix(in srgb, currentColor 14%, transparent)); }
+  .ref line { stroke: currentColor; stroke-dasharray: 4 3; }
+  .ref text { opacity: 1; font-weight: 600; paint-order: stroke; stroke: var(--chart-surface, Canvas); stroke-width: 3px; stroke-linejoin: round; }
+  .end { text-anchor: end; }
   .line { fill: none; stroke-width: var(--chart-line-width, 2px); stroke-linejoin: round; stroke-linecap: round; }
   .dense .line { stroke-linejoin: bevel; stroke-linecap: butt; }
   .dot { fill: none; stroke-width: calc(var(--chart-line-width, 2px) * 3); stroke-linecap: round; }

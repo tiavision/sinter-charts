@@ -12,14 +12,14 @@
   <figure class="chart">
     <figcaption data-sn-text="label"></figcaption>
     <!-- a prop is its expression, run at every read; a list's item is a value: the chart is laid out once per change -->
-    <template data-sn-for="p in [plot]" data-sn-key="'chart'"><div>
+    <template data-sn-for="p in [plot]" data-sn-key="'chart'"><div class="chart-in" data-sn-class="{ below: p.xTitle, above: p.yTitle }">
       <template data-sn-if="p.series.length > 1 || p.kind === 'pie'">
         <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" rx="1.5" data-sn-attr="{ y: p.kind === 'bar' && s.path ? 3.5 : 0, height: p.kind === 'bar' && s.path ? 3 : 10, fill: s.color }"></rect></svg><span data-sn-text="s.label"></span><template data-sn-if="s.share !== null"><b data-sn-text="((s.share ?? 0) < 0.01 ? '<' : '') + number((s.share ?? 0) < 0.01 ? 0.01 : s.share ?? 0, { style: 'percent' })"></b></template></li></template></ul>
       </template>
       <div class="body" data-sn-class="{ mid: p.gutter === 6, far: p.gutter === 9, round: p.kind === 'pie' }">
         <chart-drawing data-sn-with="{ plot: p, label }"></chart-drawing>
-        <template data-sn-if="$build && (!!p || !p)"><chart-hover data-sn-with="{ plot: p }"><slot name="table" slot="table">Show as table</slot></chart-hover></template>
-        <template data-sn-else><chart-live data-sn-with="{ plot: p }"><slot name="table" slot="table">Show as table</slot></chart-live></template>
+        <template data-sn-if="$build && (!!p || !p)"><chart-hover data-sn-with="{ plot: p, label }"><slot name="table" slot="table">Show as table</slot></chart-hover></template>
+        <template data-sn-else><chart-live data-sn-with="{ plot: p, label }"><slot name="table" slot="table">Show as table</slot></chart-live></template>
         <template data-sn-if="!p.n"><div class="empty"><slot name="empty"></slot></div></template>
       </div>
     </div></template>
@@ -61,15 +61,17 @@
     --chart-s6: var(--chart-7, light-dark(#6a4ce2, #9887ef));
     --chart-s7: var(--chart-8, light-dark(#ec4647, #eb6263));
     margin: 0; font-size: 0.875rem;
-    /* the title, the plot with its margins and the table's summary: the place is kept until there is data */
-    min-block-size: calc(var(--chart-height, 14rem) + 0.875rem + var(--chart-text-size, 0.75rem) * 2.3333 + 2lh);
   }
+  /* the plot with the room above and below it, for its labels and titles, and the table's summary: the place is kept until there is data */
+  .chart-in { --text: var(--chart-text-size, 0.75rem); --top: 0.875rem; --bottom: calc(var(--text) * 2.3333); min-block-size: calc(var(--chart-height, 14rem) + var(--top) + var(--bottom) + 1lh); }
+  .above { --top: calc(0.875rem + var(--text) * 1.5); }
+  .below { --bottom: calc(var(--text) * 3.8333); }
   figcaption { font-weight: 600; }
   ul { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 0.4rem; }
-  .empty { position: absolute; inset-inline: 0; inset-block-start: 0.875rem; block-size: var(--chart-height, 14rem); display: grid; place-content: center; text-align: center; }
+  .empty { position: absolute; inset-inline: 0; inset-block-start: var(--top); block-size: var(--chart-height, 14rem); display: grid; place-content: center; text-align: center; }
   /* where the plot starts and how wide it is, for the drawing and what lies over it; in cqi, the body's width, since a label's font size reads them too */
-  .body { container-type: inline-size; display: flow-root; position: relative; --text: var(--chart-text-size, 0.75rem); --start: calc(var(--text) * 4.6667); --wide: calc(100cqi - var(--start) - 1rem); }
+  .body { container-type: inline-size; display: flow-root; position: relative; --start: calc(var(--text) * 4.6667); --wide: calc(100cqi - var(--start) - 1rem); }
   .mid { --start: calc(var(--text) * 8); }
   .far { --start: calc(var(--text) * 12); }
   .round { --start: calc(50cqi - var(--chart-height, 14rem) / 2); --wide: var(--chart-height, 14rem); }

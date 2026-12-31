@@ -1,24 +1,47 @@
 <!--
   Tooltip and table of a chart whose data arrives or changes in the browser: one tooltip, and rows only while the table
-  is open. (px, py) is the pointer's place in the plot, from 0 to 1. The tooltip is a list of one, so that what it is
-  for is looked up once per move (`turn` is the pointer's direction from the middle, clockwise from the top): the slice in that direction, the nearest point, or the nearest row along the axis.
+  is open. (px, py) is the pointer's place in the plot, from 0 to 1, and `key` the row or point the arrow keys are at.
+  The tooltip is a list of one, so that what it is for (`i`: the slice in the pointer's direction `turn`, the nearest
+  point, or the nearest row along the axis) is looked up once per move. A finger's stays when it is
+  lifted, until the next tap elsewhere; one that starts to scroll takes it away. To a screen reader the plot is a slider,
+  which has the arrow keys and says each value.
 -->
-<template data-sn-props="{ plot: Plot }">
-  <div data-sn-state="{ px: null, py: 0, ratio: 1, open: false }" data-sn-let="{ at: plot.horizontal ? py : Number(px), turn: (Math.atan2(Number(px) - 0.5, 0.5 - py) / Math.PI / 2 + 1) % 1 }">
-    <svg class="over" aria-hidden="true"
-         data-sn-on-pointermove="px = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width; py = ($event.clientY - $el.getBoundingClientRect().top) / $el.getBoundingClientRect().height; ratio = $el.getBoundingClientRect().width / $el.getBoundingClientRect().height"
-         data-sn-on-pointerdown="px = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width; py = ($event.clientY - $el.getBoundingClientRect().top) / $el.getBoundingClientRect().height; ratio = $el.getBoundingClientRect().width / $el.getBoundingClientRect().height"
-         data-sn-on-pointerleave="px = null">
+<template data-sn-props="{ plot: Plot; label: string }">
+  <div data-sn-state="{ px: null, py: 0, ratio: 1, key: null, open: false }" data-sn-let="{
+    count: plot.kind === 'pie' || plot.kind === 'scatter' ? plot.spots.length : plot.n,
+    at: plot.horizontal ? py : Number(px),
+    turn: (Math.atan2(Number(px) - 0.5, 0.5 - py) / Math.PI / 2 + 1) % 1,
+    far: plot.kind === 'scatter' ? plot.spots.map((s) => Math.hypot((s.x - Number(px) * 100) * ratio, s.y - py * 100)) : plot.places.map((p) => Math.abs(p - at * 100)),
+    even: Math.max(0, Math.min(plot.n - 1, plot.kind === 'bar' ? Math.floor(at * plot.n) : Math.round(at * (plot.n - 1)))),
+    near: plot.kind === 'pie' ? plot.spots.findIndex((s) => turn < s.end) : plot.kind === 'scatter' || plot.places.length ? far.reduce((best, d, j, all) => d < all[best] ? j : best, 0) : even,
+    i: !count ? -1 : key !== null ? Math.min(key, count - 1) : px === null ? -1 : near,
+    row: (plot.spots.length ? plot.spots[Math.min(key ?? 0, count - 1)].row : Math.max(0, Math.min(key ?? 0, count - 1))) * (plot.labels.length + 1)
+  }">
+    <svg class="over" role="slider" tabindex="0" aria-valuemin="1"
+         data-sn-let="{ title: plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row], values: plot.labels.map((l, k) => plot.cells[row + 1 + k]), texts: plot.labels.map((l, k) => values[k] === null ? '–' : number(values[k], plot.formats[k].options) + plot.formats[k].suffix + ' ' + l) }"
+         data-sn-attr="{ 'aria-label': label, 'aria-valuemax': Math.max(count, 1), 'aria-valuenow': Math.max(0, Math.min(key ?? 0, count - 1)) + 1, 'aria-valuetext': key === null || !count ? '' : title + ': ' + texts.join(', ') }"
+         data-sn-on-pointermove="px = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width; py = ($event.clientY - $el.getBoundingClientRect().top) / $el.getBoundingClientRect().height; ratio = $el.getBoundingClientRect().width / $el.getBoundingClientRect().height; key = null"
+         data-sn-on-pointerdown="px = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width; py = ($event.clientY - $el.getBoundingClientRect().top) / $el.getBoundingClientRect().height; ratio = $el.getBoundingClientRect().width / $el.getBoundingClientRect().height; key = null"
+         data-sn-on-pointerleave="px = $event.pointerType === 'touch' ? px : null"
+         data-sn-on-pointercancel="px = null"
+         data-sn-on-focus="key = px === null ? 0 : key"
+         data-sn-on-blur="key = null; px = null"
+         data-sn-on-keydown-arrowright="key = Math.min(i + 1, count - 1)"
+         data-sn-on-keydown-arrowdown="key = Math.min(i + 1, count - 1)"
+         data-sn-on-keydown-arrowleft="key = Math.max(i - 1, 0)"
+         data-sn-on-keydown-arrowup="key = Math.max(i - 1, 0)"
+         data-sn-on-keydown-home="key = 0"
+         data-sn-on-keydown-end="key = count - 1"
+         data-sn-on-keydown-escape="key = null; px = null">
       <rect width="100%" height="100%" fill="transparent"></rect>
-      <template data-sn-if="px !== null && plot.kind === 'pie'"><template data-sn-for="i in plot.spots.length ? [plot.spots.findIndex((s) => turn < s.end)] : []" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i }"></chart-tip></template></template>
-      <template data-sn-if="px !== null && plot.kind === 'scatter' && plot.spots.length"><template data-sn-for="i in [plot.spots.map((s) => Math.hypot((s.x - Number(px) * 100) * ratio, s.y - py * 100)).reduce((best, d, j, all) => d < all[best] ? j : best, 0)]" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i }"></chart-tip></template></template>
-      <template data-sn-if="px !== null && plot.places.length"><template data-sn-for="i in [plot.places.map((p) => Math.abs(p - at * 100)).reduce((best, d, j, all) => d < all[best] ? j : best, 0)]" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i }"></chart-tip></template></template>
-      <template data-sn-if="px !== null && plot.n && !plot.spots.length && !plot.places.length"><template data-sn-for="i in [Math.max(0, Math.min(plot.n - 1, plot.kind === 'bar' ? Math.floor(at * plot.n) : Math.round(at * (plot.n - 1))))]" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i }"></chart-tip></template></template>
+      <template data-sn-for="j in [i].filter((j) => j >= 0)" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i: j }"></chart-tip></template>
     </svg>
     <details data-sn-show="plot.n" data-sn-on-toggle="open = $el.open"><summary><slot name="table"></slot></summary><template data-sn-if="open"><chart-table data-sn-with="{ plot }"></chart-table></template></details>
   </div>
 </template>
 
 <style>
-  .over { position: absolute; inset-block-start: 0.875rem; inset-inline-start: var(--start); overflow: visible; inline-size: var(--wide); block-size: var(--chart-height, 14rem); font-size: var(--text); }
+  .over { position: absolute; direction: ltr; touch-action: pan-y pinch-zoom; top: var(--top); left: var(--start); overflow: visible; inline-size: var(--wide); block-size: var(--chart-height, 14rem); font-size: var(--text); }
+  .over:focus-visible { outline: 2px solid; outline-offset: 0.25rem; }
+  .over:focus:not(:focus-visible) { outline: none; }
 </style>

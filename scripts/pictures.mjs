@@ -1,4 +1,4 @@
-// The README's pictures: every chart of the fixture page, light and dark (docs/pictures/<name>-<scheme>.png).
+// The README's pictures: every chart of the fixture page and its line with sparklines, light and dark (docs/pictures/<name>-<scheme>.png).
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import sinter from '@tiaforge-ui/sinter/vite';
 const PKG = join(import.meta.dirname, '..'), OUT = join(PKG, 'docs/pictures');
 const NAMES = {
   Line: 'line', Bars: 'bars', Area: 'area', 'Stacked area': 'stacked-area', 'Stacked bars': 'stacked-bars', 'Horizontal bars': 'horizontal-bars', Pie: 'pie', Doughnut: 'doughnut',
-  'Scatter: load time by page size': 'scatter', 'Bubbles: with visits': 'bubbles', 'Time axis: build time': 'time', 'Bars and a line': 'bars-line', 'Bars over time: orders': 'bars-time', Styled: 'styled', 'Not from zero': 'not-zero', Money: 'money',
+  'Scatter: load time by page size': 'scatter', 'Bubbles: with visits': 'bubbles', 'Time axis: build time': 'time', 'Bars and a line': 'bars-line', 'Bars over time: orders': 'bars-time', 'With a target': 'target', Styled: 'styled', 'Not from zero': 'not-zero', Money: 'money',
 };
 const root = mkdtempSync(join(tmpdir(), 'sinter-charts-pictures-')), browser = await chromium.launch();
 try {
@@ -32,6 +32,7 @@ try {
       if (name === 'line' || name === 'styled' || name === 'money') { const box = await figure.locator('.over').boundingBox(); await page.mouse.move(box.x + box.width * 0.36, box.y + 60); }
       await figure.screenshot({ path: join(OUT, `${name}-${colorScheme}.png`) });
     }
+    await page.locator('main > p').screenshot({ path: join(OUT, `spark-${colorScheme}.png`) });
     await page.close();
   }
 } finally { await browser.close(); rmSync(root, { recursive: true, force: true }); }

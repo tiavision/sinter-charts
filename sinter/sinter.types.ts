@@ -24,7 +24,16 @@ export interface ValueAxis {
   max?: number;
   /** of the axis, and of every field without a `format` of its own */
   format?: Format;
+  /** lines at values the reader compares with, such as a target or a limit; the axis reaches to them */
+  lines?: readonly ValueLine[];
+  /** what the axis of `x` and the one of the values are, above or below them */
+  xTitle?: string;
+  yTitle?: string;
 }
+/** a line at the value `y`; `label` is written on it, without one the value */
+export interface ValueLine { y: number; label?: string; color?: string }
+/** in a scatter chart also an upright one, at a value of `x` */
+export type ScatterLine = ValueLine | { x: number; y?: undefined; label?: string; color?: string };
 /** The fields to draw. Typed by the rows, so a misspelled field is a build error. */
 export interface Options<T extends object> extends ValueAxis {
   x: keyof T & string;
@@ -34,7 +43,7 @@ export interface Options<T extends object> extends ValueAxis {
 export type TimeOptions<T extends object> = (Options<T> & { time?: false; dates?: undefined }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true; dates?: Dates });
 /** `zero: false`: the axis fits the values, and need not start at zero. Only of lines: an area and a bar show a value by their size. */
 export type LineOptions<T extends object> = TimeOptions<T> & { zero?: boolean };
-/** `stacked`: each series on top of the one before; for values from zero up */
+/** `stacked`: each series on top of the one before, negative values below zero */
 export type AreaOptions<T extends object> = TimeOptions<T> & { stacked?: boolean };
 /** `line`: a line over the bars, not a bar */
 export type BarField<T extends object> = SeriesField<T> | { key: KeyOf<T, number>; label?: string; format?: Format; color?: string; line: boolean };
@@ -61,7 +70,15 @@ export interface ScatterOptions<T extends object> {
   by?: keyof T & string;
   /** a point's name in the tooltip and the table; without it, its group or its number */
   title?: keyof T & string;
+  lines?: readonly ScatterLine[];
+  /** the axes' titles, instead of the labels of `x` and `y`; '' for none */
+  xTitle?: string;
+  yTitle?: string;
 }
+/** `area`: filled down to zero; `zero`: from zero, not from the lowest value; `color`: any CSS color */
+export interface SparkOptions { area?: boolean; zero?: boolean; color?: string }
+/** A sparkline's paths, in a square of 100; `end`: a dot at its last value. */
+export interface Spark { path: string; area: string; end: string; color: string | null }
 
 export type Kind = 'line' | 'bar' | 'pie' | 'scatter';
 /** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`; `time`: in ms, of a tick on a time axis; `room`: how wide the plot must be for its label, in em. */
@@ -73,6 +90,9 @@ export interface Spot { x: number; y: number; r: number; k: number; row: number;
 export interface Written { options: Intl.NumberFormatOptions; suffix: string }
 /** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero; `dots`: its values with none beside them. */
 export interface Series { label: string; color: string; share: number | null; path: string; area: string; dots: string; bars: Bar[] }
+
+/** A line of `lines`: `across` the plot at the height `at`, or upright. */
+export interface Reference { at: number; value: number; across: boolean; label: string; color: string | null }
 
 /** Where everything goes. x and y are percentages of the plot, so a chart is responsive with no script. */
 export interface Plot {
@@ -86,6 +106,10 @@ export interface Plot {
   series: Series[];
   yTicks: Tick[];
   xTicks: Tick[];
+  /** of the axis below the plot and of the one beside it, whichever field they show */
+  xTitle: string;
+  yTitle: string;
+  lines: Reference[];
   /** the app's own way to write the dates, as Intl's options */
   dates: { axis?: Intl.DateTimeFormatOptions; tip?: Intl.DateTimeFormatOptions };
   /** each row's time on a time axis, in ms */

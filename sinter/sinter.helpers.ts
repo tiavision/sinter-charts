@@ -1,1 +1,1 @@
-export { area, bar, doughnut, line, pie, scatter } from './plot.js';
+export { area, bar, doughnut, line, pie, scatter, spark } from './plot.js';

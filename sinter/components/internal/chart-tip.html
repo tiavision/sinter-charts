@@ -18,7 +18,7 @@
   }">
     <template data-sn-if="plot.kind === 'line'"><g>
       <line y1="0" y2="100%" data-sn-attr="{ x1: at.toFixed(2) + '%', x2: at.toFixed(2) + '%' }"></line>
-      <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><circle r="4" data-sn-let="{ v: plot.cells[row + 1 + k], end: plot.stacked ? plot.cells.slice(row + 1, row + 2 + k).map(Number).reduce((sum, c) => sum + c, 0) : Number(v) }" data-sn-attr="{ cx: at.toFixed(2) + '%', cy: (100 - (end - plot.low) / (plot.high - plot.low) * 100).toFixed(2) + '%', fill: plot.series[k].color, visibility: v === null ? 'hidden' : null }"></circle></template>
+      <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><circle r="4" data-sn-let="{ v: plot.cells[row + 1 + k], end: plot.stacked ? plot.cells.slice(row + 1, row + 2 + k).map(Number).filter((c) => c * Number(v) >= 0).reduce((sum, c) => sum + c, 0) : Number(v) }" data-sn-attr="{ cx: at.toFixed(2) + '%', cy: (100 - (end - plot.low) / (plot.high - plot.low) * 100).toFixed(2) + '%', fill: plot.series[k].color, visibility: v === null ? 'hidden' : null }"></circle></template>
     </g></template>
     <template data-sn-if="plot.kind === 'scatter' && spot"><circle class="ring" data-sn-attr="{ cx: x + '%', cy: y + '%', r: (spot ? spot.r : 0) + 2 }"></circle></template>
     <svg class="box" data-sn-attr="{ x: x.toFixed(2) + '%', y: y.toFixed(2) + '%' }"><svg class="back" data-sn-attr="{ x: x > 50 ? '1em' : '-1em', 'font-size': x > 50 ? 'max(0px, ' + size + ' - (' + place + '))' : 'clamp(0px, ' + size + ' + ' + place + ' - 100cqi, ' + place + ' + var(--text) * 0.875)' }">

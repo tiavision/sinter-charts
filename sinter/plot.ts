@@ -1,7 +1,7 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
 import { dateFormat, rowTicks, timeOf, timeTicks } from './time.js';
-import type { AreaOptions, Bar, BarField, BarOptions, Cells, DateFormat, Dates, Field, Format, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
+import type { AreaOptions, Bar, BarField, BarOptions, Cells, DateFormat, Dates, Field, Format, KeyOf, LineOptions, PieOptions, Plot, Reference, ScatterLine, ScatterOptions, Series, Spark, SparkOptions, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
@@ -90,16 +90,16 @@ function plot(cells: Cells, labels: readonly string[], formats: readonly Format[
   let title = 0;
   for (let i = 0; i < cells.length; i += width) title = Math.max(title, String(cells[i]).length);
   return {
-    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], dates: {}, times: [], places: [], spots: [], total: null, low: 0, high: 1,
+    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], xTitle: '', yTitle: '', lines: [], dates: {}, times: [], places: [], spots: [], total: null, low: 0, high: 1,
     cells, labels, formats: formats.map((f) => written(f, digits)), xFormat: PLAIN, yFormat: PLAIN,
     tipWidth: Math.ceil((3.375 + 0.585 * Math.max(more.dates?.tip ? dateLength(more.dates.tip as DateFormat) : title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1 + Math.max(...formats.map(extra)))) * 8) / 8,
     ...more,
   };
 }
 
-interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean | undefined; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates | undefined }
+interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean | undefined; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates | undefined; xTitle?: string; yTitle?: string }
 
-function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format, dates = {} }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
+function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format, dates = {}, lines = [], xTitle = '', yTitle = '' }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
   const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf), formats = fields.map((f) => formatOf(f, format));
   // which series are lines, and which of the bars side by side the others are
   const isLine = fields.map((f) => kind === 'line' || (!horizontal && typeof f === 'object' && 'line' in f && f.line));
@@ -123,13 +123,16 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
     for (let k = 1; k < width; k++) {
       if (kind === 'bar' && isLine[k - 1]) continue;
       const v = Number(cells[i * width + k]);
-      ends[i * width + k] = kind === 'bar' && v < 0 ? down += v : up += v;
+      ends[i * width + k] = v < 0 ? down += v : up += v;
     }
   }
+  // a stacked area is one from zero up and one from zero down: where its `k`-th series ends in each, also in rows where it has a value of the other
+  const reach = (i: number, k: number, sign: 1 | -1) => { let sum = 0; for (let j = 1; j <= k + 1; j++) { const v = Number(cells[i * width + j]); if (v * sign > 0) sum += v; } return sum; };
+  const has = (k: number, sign: 1 | -1) => { for (let i = 0; i < n; i++) if (Number(cells[i * width + 1 + k]) * sign > 0) return true; return false; };
   const end = (i: number, k: number) => ends[i * width + 1 + k] as number | null;
 
   let min = fromZero ? 0 : Infinity, max = fromZero ? 0 : -Infinity;
-  for (const v of [least, most]) if (v !== undefined) { min = Math.min(min, v); max = Math.max(max, v); }
+  for (const v of [least, most, ...lines.map((l) => l.y)]) if (v !== undefined) { min = Math.min(min, v); max = Math.max(max, v); }
   for (let i = 0; i < n; i++) for (let k = 0; k < labels.length; k++) {
     const v = end(i, k);
     if (v !== null) { if (v < min) min = v; if (v > max) max = v; }
@@ -152,6 +155,8 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   return plot(cells, labels, formats, digits, values.map((t) => t.value), {
     ...(horizontal ? { xFormat: scale } : { yFormat: scale }),
     kind, n, stacked, horizontal, low, high, yTicks,
+    xTitle: horizontal ? yTitle : xTitle, yTitle: horizontal ? xTitle : yTitle,
+    lines: n ? lines.map((l) => reference(l, l.y, at, !horizontal)) : [],
     dense: n > DENSE_LINE,
     gutter: gutter(yTicks, horizontal ? {} : shared),
     xTicks: roomy(horizontal ? values : names, horizontal ? shared : {}, dates.axis),
@@ -160,10 +165,10 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
     series: labels.map((label, k) => {
       const f = fields[k]!, own = typeof f === 'object' && 'color' in f && f.color ? { color: f.color } : {};
       if (isLine[k]) {
-        const value = (i: number) => end(i, k);
-        const path = pathOf(n, value, X, Y);
+        const ways = !stacked || !filled ? [(i: number) => end(i, k)] : ([1, -1] as const).filter((sign) => (sign > 0 && !has(k, -1)) || has(k, sign)).map((sign) => (i: number) => reach(i, k, sign));
+        const path = ways.map((value) => pathOf(n, value, X, Y)).join('');
         // a value with none beside it: a line of no length, whose round ends are a dot
-        return series(k, label, { ...own, path, dots: (path.match(/M[^MLV]+(?=M|$)/g) ?? []).map((m) => m + 'h0').join(''), area: filled ? pathOf(n, value, X, Y, true).replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
+        return series(k, label, { ...own, path, dots: (path.match(/M[^MLV]+(?=M|$)/g) ?? []).map((m) => m + 'h0').join(''), area: filled ? ways.map((value) => closed(pathOf(n, value, X, Y, true), zero)).join('') : '' });
       }
       const bars: Bar[] = [];
       for (let i = 0; i < n; i++) {
@@ -207,7 +212,7 @@ function round<T extends object>(rows: Rows<T>, { x, y, format, other = 'Other' 
 }
 
 /** `charts.scatter(people, { x: 'height', y: 'weight', by: 'team' })`; with `size`, a bubble chart */
-export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title }: ScatterOptions<T>): Plot {
+export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title, lines = [], xTitle = labelOf(x), yTitle = labelOf(y) }: ScatterOptions<T>): Plot {
   const fields = size ? [x, y, size] : [x, y], width = fields.length + 1;
   const cells = read(rows, (r, i) => (title ? r[title] : by ? r[by] : `#${i + 1}`), fields), n = cells.length / width;
   const groups = new Map<string, number>();
@@ -221,7 +226,9 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
     points.push({ row, k: groups.get(name)!, x: px, y: py, size: s });
     left = Math.min(left, px); right = Math.max(right, px); min = Math.min(min, py); max = Math.max(max, py); largest = Math.max(largest, s);
   }
-  const any = points.length > 0, h = any ? axis(left, right) : axis(0, 1), v = any ? axis(min, max) : axis(0, 1);
+  const any = points.length > 0;
+  for (const l of lines) if (upright(l)) { left = Math.min(left, l.x); right = Math.max(right, l.x); } else { min = Math.min(min, l.y); max = Math.max(max, l.y); }
+  const h = any ? axis(left, right) : axis(0, 1), v = any ? axis(min, max) : axis(0, 1);
   const spots = points.map((p): Spot => ({ x: pct(h.at(p.x)), y: pct(100 - v.at(p.y)), r: size ? Math.max(2, pct(BUBBLE * Math.sqrt(Math.max(0, p.size) / (largest || 1)))) : 4, k: p.k, row: p.row, end: 0, share: null }));
   // small bubbles on top of large ones
   if (size) spots.sort((a, b) => b.r - a.r);
@@ -231,9 +238,32 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
   const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
   const formats = fields.map((f) => formatOf(f)), [fx, fy] = formats as [Format, Format];
   return plot(cells, fields.map(labelOf), formats, Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
-    kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks: roomy(xTicks, fx), yTicks, low: v.low, high: v.high, gutter: gutter(yTicks, fy), xFormat: onAxis(fx, xTicks, h.digits), yFormat: onAxis(fy, yTicks, v.digits),
+    kind: 'scatter', n, spots, xTitle, yTitle,
+    lines: any ? lines.map((l) => (upright(l) ? reference(l, l.x, h.at, false) : reference(l, l.y, v.at, true))) : [],
+    dense: n > DENSE_SCATTER, xTicks: roomy(xTicks, fx), yTicks, low: v.low, high: v.high, gutter: gutter(yTicks, fy), xFormat: onAxis(fx, xTicks, h.digits), yFormat: onAxis(fy, yTicks, v.digits),
     series: Array.from(groups.keys(), (label, k) => series(k, label, { path: paths[k]! })),
   });
+}
+
+const upright = (l: ScatterLine): l is ScatterLine & { x: number } => 'x' in l;
+
+/** A line across the plot, or upright in it; `at` as x or y of the plot. */
+const reference = ({ label = '', color }: { label?: string; color?: string }, value: number, at: (v: number) => number, across: boolean): Reference =>
+  ({ at: pct(across ? 100 - at(value) : at(value)), value, across, label, color: color ?? null });
+
+/** a line's path as an area: every stretch goes down, or up, to zero */
+const closed = (path: string, zero: number) => path.replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`);
+
+/** `charts.spark([3, 5, 4])` or `charts.spark(visits, { y: 'visits' })`: a line as small as a word, for <chart-spark> */
+export function spark(values: readonly (number | null)[] | null | undefined, options?: SparkOptions): Spark;
+export function spark<T extends object>(rows: Rows<T>, options: SparkOptions & { y: KeyOf<T, number> }): Spark;
+export function spark(rows: readonly unknown[] | null | undefined, { y, area: filled = false, zero = false, color }: SparkOptions & { y?: string } = {}): Spark {
+  const values = (rows ?? []).map((r) => number(y === undefined ? r : (r as Record<string, unknown>)[y])), n = values.length;
+  let low = zero || filled ? 0 : Infinity, high = zero || filled ? 0 : -Infinity, last = -1;
+  values.forEach((v, i) => { if (v !== null) { low = Math.min(low, v); high = Math.max(high, v); last = i; } });
+  const X = (i: number) => pct(n > 1 ? (i / (n - 1)) * 100 : 50), Y = (v: number) => pct(high > low ? ((high - v) / (high - low)) * 100 : 50);
+  const value = (i: number) => values[i]!, path = pathOf(n, value, X, Y);
+  return { path, area: filled ? closed(pathOf(n, value, X, Y, true), Y(0)) : '', end: last < 0 ? '' : `M${X(last)} ${Y(values[last]!)}h0`, color: color ?? null };
 }
 
 /** The labels below a plot, which may be a phone's: the second, the fourth … say how wide it must be for them, in em, and then every other one of the rest. */
