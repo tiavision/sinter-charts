@@ -10,6 +10,7 @@ import { expect, test } from 'vitest';
 import { build } from 'vite';
 import sinter from '@tiaforge-ui/sinter/vite';
 import { dateFormat, timeOf, timeTicks } from '../sinter/time.js';
+import type { Format } from '../sinter/sinter.types.js';
 import { area, bar, doughnut, line, pie, scatter } from '../sinter/plot.js';
 
 const PKG = resolve(import.meta.dirname, '..');
@@ -39,7 +40,7 @@ async function serve(dist: string) {
   const browser = await chromium.launch();
   return {
     async page() {
-      const page = await browser.newPage({ viewport: { width: 1250, height: 1600 } });
+      const page = await browser.newPage({ viewport: { width: 1250, height: 2000 } });
       await page.goto(`http://localhost:${(server.address() as { port: number }).port}/`);
       return page;
     },
@@ -55,7 +56,7 @@ test('charts over a file are SVG in the HTML, tooltips and table included, and t
     const figure = (name: string) => [...doc.querySelectorAll('figure')].find((f) => f.querySelector('figcaption')!.textContent === name)!;
     expect([...figure('Line').querySelectorAll('.line')].map((p) => p.getAttribute('d')!.split('L').length)).toEqual([12, 12]);
     expect(Object.fromEntries([...doc.querySelectorAll('figure')].map((f) => [f.querySelector('figcaption')!.textContent, f.querySelectorAll('.band .tip').length]))).toEqual({
-      Line: 12, Bars: 12, Area: 12, 'Stacked area': 12, 'Stacked bars': 12, 'Horizontal bars': 10, Pie: 8, Doughnut: 8, 'Scatter: load time by page size': 42, 'Bubbles: with visits': 42, 'Time axis: build time': 12, 'Bars and a line': 12, Styled: 12,
+      Line: 12, Bars: 12, Area: 12, 'Stacked area': 12, 'Stacked bars': 12, 'Horizontal bars': 10, Pie: 8, Doughnut: 8, 'Scatter: load time by page size': 42, 'Bubbles: with visits': 42, 'Time axis: build time': 12, 'Bars and a line': 12, Styled: 12, 'Not from zero': 12, Money: 12,
     });
     expect(figure('Stacked bars').querySelectorAll('.bar')).toHaveLength(24);
     expect(figure('Stacked area').querySelectorAll('.area')).toHaveLength(2);
@@ -120,6 +121,8 @@ test.each(['index', 'live'])('every type shows what the pointer is at (%s.html)'
       await expect.poll(() => at('Time axis: build time', 0.43, 0.5)).toEqual(['Dec 19, 2025 174 seconds']);
       await expect.poll(() => at('Time axis: build time', 0.05, 0.5)).toEqual(['Nov 6, 2025 215 seconds']);
       await expect.poll(() => at('Bars and a line', 0.3, 0.3)).toEqual(['Apr 5,400 visits 6,000 goal']);
+      await expect.poll(() => at('Not from zero', 0.43, 0.5)).toEqual(['Dec 19, 2025 174 s seconds']);
+      await expect.poll(() => at('Money', 0.3, 0.3)).toEqual(['Apr €455.75 cost']);
     } finally { await close(); }
   },
 ));
@@ -140,6 +143,12 @@ test('mistakes in a chart are build errors at its line', () => {
     "charts.bar(visits, { x: 'month', y: 'visits', time: true })": 'time',
     "charts.area(visits, { x: 'month', y: { key: 'visits', colour: 'red' } })": 'colour',
     "charts.pie(browsers, { x: 'name', y: { key: 'visits', color: 'red' } })": 'color',
+    "charts.area(visits, { x: 'month', y: 'visits', zero: false })": 'zero',
+    "charts.bar(visits, { x: 'month', y: 'visits', zero: false })": 'zero',
+    "charts.line(visits, { x: 'month', y: 'visits', format: { style: 'currency' } })": 'currency',
+    "charts.line(visits, { x: 'month', y: { key: 'visits', format: { sufix: ' s' } } })": 'sufix',
+    "charts.line(builds, { x: 'day', y: 'seconds', dates: {} })": 'dates',
+    "charts.line(builds, { x: 'day', y: 'seconds', time: true, dates: { axis: { month: 'tiny' } } })": 'tiny',
     "charts.scatter(pages, { x: 'team', y: 'time' })": 'team',
     "charts.scatter(pages, { x: 'size', y: 'time', size: 'team' })": 'team',
     "charts.pie(browsers, { x: 'name', y: 'name' })": 'name',
@@ -181,6 +190,11 @@ test('a chart is styled with CSS variables, a series has a color of its own, and
         line: 'rgb(220, 20, 60)', width: '3px', bar: 'rgb(15, 118, 110)', radius: '6px', grid: 'rgba(0, 0, 0, 0)', size: '14px', card: 'rgb(30, 41, 59)', tip: 'rgb(255, 255, 255)',
         legend: ['rgb(15, 118, 110)', 'rgb(220, 20, 60)'], dot: 'rgb(15, 118, 110)', inside: true,
       });
+      // units and currencies have room: in the tooltip, and left of the plot
+      expect(await page.evaluate(() => [...document.querySelectorAll('figure')].slice(-2).map((figure) => [...figure.querySelectorAll('.tip')].every((tip) => {
+        const card = tip.querySelector('.card')!.getBoundingClientRect(), [, value, name] = [...tip.querySelectorAll('.box text')].map((t) => t.getBoundingClientRect());
+        return value!.right < name!.left && name!.right <= card.right;
+      }) && [...figure.querySelectorAll('.y')].every((t) => t.getBoundingClientRect().left >= figure.getBoundingClientRect().left)))).toEqual([true, true]);
       expect(await look('Bars and a line')).toMatchObject({ width: '2px', radius: '2px', size: '12px', inside: true });
       // a user's larger text: everything is in rem and em
       await page.addStyleTag({ content: 'html { font-size: 150% }' });
@@ -225,6 +239,20 @@ test("numbers and dates are in the page's language, at build time and in the bro
         expect(await texts('Time axis: build time', '.x')).toEqual(['01.12.25', '2026', '01.02.26', '01.03.26']);
         expect((await texts('Doughnut', 'li b')).slice(0, 2)).toEqual(['48\u00a0%', '27\u00a0%']);
         expect(await texts('Doughnut', '.total')).toEqual(['85.230']);
+        expect(await texts('Not from zero', '.y')).toEqual(['100 s', '125 s', '150 s', '175 s', '200 s', '225 s']);
+        expect(await texts('Money', '.y')).toEqual(['0', '200', '400', '600', '800'].map((t) => t + '\u00a0€'));
+        if (name === 'live') {
+          await expect.poll(() => texts('Dates', '.x')).toEqual(['Dez. 25', 'Jan. 26', 'Feb. 26', 'März 26']);
+          const dates = page.locator('figure', { has: page.locator('figcaption:text-is("Dates")') }), over = (await dates.locator('.over').boundingBox())!;
+          await page.mouse.move(over.x + over.width * 0.43, over.y + 50);
+          await expect.poll(() => dates.locator('.tip text').first().textContent()).toBe('Fr., 19. Dezember');
+          const [card, title] = await Promise.all(['.card', '.box text'].map((css) => dates.locator(css).first().boundingBox()));
+          expect(title!.x + title!.width).toBeLessThan(card!.x + card!.width);
+          await dates.locator('summary').click();
+          await expect.poll(() => dates.locator('tbody th').first().textContent()).toBe('Mo., 3. November');
+          await page.reload();
+          await expect.poll(() => texts('Time axis: build time', '.x')).toHaveLength(4);
+        }
         const box = (await page.locator('.over').nth(10).boundingBox())!;
         await page.mouse.move(box.x + box.width * 0.43, box.y + 50);
         await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.tip')].filter((t) => getComputedStyle(t).visibility === 'visible').map((t) => t.querySelector('text')!.textContent))).toEqual(['19.12.2025']);
@@ -339,6 +367,76 @@ test('a line over bars takes no place beside them and is not stacked', () => {
 test('small numbers keep their digits', () => {
   expect(line([{ t: 'a', v: 0.0012 }, { t: 'b', v: 0.004 }], { x: 't', y: 'v' }).yTicks.map((t) => t.value)).toEqual([0, 0.001, 0.002, 0.003, 0.004]);
 });
+
+test('an axis fits the values with zero: false, and reaches to min and max', () => {
+  const rows = [{ t: 'a', v: 78.4 }, { t: 'b', v: 76.2 }, { t: 'c', v: null }], o = { x: 't', y: 'v' } as const, ends = (p: { low: number; high: number }) => [p.low, p.high];
+  const p = line(rows, { ...o, zero: false });
+  expect(p.yTicks.map((t) => t.value)).toEqual([76, 77, 78, 79]);
+  expect(p.series[0]!.path).toBe('M0 20L50 93.33');
+  expect(ends(line(rows, o))).toEqual([0, 80]);
+  expect(ends(line(rows, { ...o, zero: false, min: 70, max: 90 }))).toEqual([70, 90]);
+  // a value past an end is not cut off, and a bar starts at zero whatever min says
+  expect(ends(line(rows, { ...o, zero: false, min: 77, max: 78 }))).toEqual([76, 79]);
+  expect(ends(bar(rows, { ...o, min: 50, max: 100 }))).toEqual([0, 100]);
+  expect(ends(line([], { x: 't' as never, y: 'v' as never, zero: false }))).toEqual([0, 1]);
+});
+
+test('a format is a field\'s own or the chart\'s, and the axis has the one its fields share', () => {
+  const rows = [{ t: 'a', v: 1.5, w: 4 }, { t: 'b', v: 3, w: 2 }], eur = { style: 'currency', currency: 'EUR' } as const, kg = { suffix: ' kg' };
+  const p = line(rows, { x: 't', y: ['v', { key: 'w', format: kg }], format: eur });
+  expect(p.formats).toEqual([{ options: { maximumFractionDigits: 2, ...eur }, suffix: '' }, { options: { maximumFractionDigits: 2 }, suffix: ' kg' }]);
+  expect(p.yFormat).toEqual({ options: { ...eur, minimumFractionDigits: 0, maximumFractionDigits: 2 }, suffix: '' });
+  expect(line(rows, { x: 't', y: ['v', 'w'].map((key) => ({ key: key as 'v', format: { ...kg } })) }).yFormat.suffix).toBe(' kg');
+  expect(line(rows, { x: 't', y: ['v', { key: 'w', format: kg }] }).yFormat.suffix).toBe('');
+  expect(bar(rows, { x: 't', y: 'v', format: kg, horizontal: true })).toMatchObject({ xFormat: { suffix: ' kg' }, yFormat: { suffix: '' } });
+  expect(doughnut(rows, { x: 't', y: 'v', format: kg })).toMatchObject({ formats: [{ suffix: ' kg' }], yFormat: { suffix: ' kg' } });
+  expect(scatter(rows, { x: { key: 'v', format: kg }, y: { key: 'w', format: eur } })).toMatchObject({ xFormat: { suffix: ' kg' }, yFormat: { options: eur } });
+});
+
+test('a format\'s rounding is for the values: ticks of an axis stay different, and every format is one Intl takes', () => {
+  const ticks = (values: number[], format: Format) => {
+    const p = line(values.map((v, i) => ({ t: String(i), v })), { x: 't', y: 'v', format });
+    return p.yTicks.map((t) => new Intl.NumberFormat('en', p.yFormat.options).format(t.value as number));
+  };
+  expect(ticks([0.6, 2], { maximumFractionDigits: 0 })).toEqual(['0', '0.5', '1', '1.5', '2']);
+  expect(ticks([1500], { maximumSignificantDigits: 1 })).toEqual(['0', '500', '1,000', '1,500']);
+  expect(ticks([1500], { notation: 'compact' })).toEqual(['0', '500', '1K', '1.5K']);
+  expect(ticks([10], { style: 'currency', currency: 'EUR' })).toEqual(['€0.00', '€2.50', '€5.00', '€7.50', '€10.00']);
+  expect(ticks([0.4], { style: 'percent' })).toEqual(['0%', '10%', '20%', '30%', '40%']);
+  expect(ticks([3], { minimumFractionDigits: 4 })).toEqual(['0', '1', '2', '3']);
+});
+
+test('dates of an app\'s own are written in UTC, those of a day and those with a time', () => {
+  const at = (rows: string[]) => {
+    const p = line(rows.map((t, v) => ({ t, v })), { x: 't', y: 'v', time: true, dates: { axis: { hour: 'numeric' }, tip: { dateStyle: 'medium', timeStyle: 'short' } } });
+    return [p.times.map((t) => new Date(t).toLocaleString('en', p.dates.tip).replace(/\s/g, ' ')), p.xTicks.map((t) => new Date(t.time!).toLocaleString('en', p.dates.axis).replace(/\s/g, ' '))];
+  };
+  expect(at(['2026-12-03T09:10', '2026-12-03T12:20'])).toEqual([['Dec 3, 2026, 9:10 AM', 'Dec 3, 2026, 12:20 PM'], ['10 AM', '11 AM', '12 PM']]);
+  expect(at(['2026-12-31T23:30-02:00', '2027-01-01T02:00'])[0]).toEqual(['Jan 1, 2027, 1:30 AM', 'Jan 1, 2027, 2:00 AM']);
+});
+
+test('dates of an app\'s own work in a chart the build draws, with JavaScript', () => app(
+  { 'index.html': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title></head><body>
+  <sn-resource name="builds" src="file:./builds.json" type="Build[]"></sn-resource>
+  <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true, dates: { axis: { month: 'long' }, tip: { dateStyle: 'full' } } }), label: 'Dates' }"></chart-plot>
+</body></html>` },
+  async (dist) => {
+    const { page: open, close } = await serve(dist);
+    try {
+      const page = await open();
+      await expect.poll(() => page.locator('.x').allTextContents()).toEqual(['December', 'January', 'February', 'March']);
+      expect(await page.locator('.tip .strong').first().textContent()).toBe('Monday, November 3, 2025');
+      expect(await page.locator('tbody th').first().textContent()).toBe('Monday, November 3, 2025');
+      // the page sets no color-scheme: the light colors, also where the visitor's system is dark
+      const stroke = () => page.locator('.line, path').first().evaluate((e) => getComputedStyle(e).stroke);
+      expect(await stroke()).toBe('rgb(37, 125, 224)');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      expect(await stroke()).toBe('rgb(37, 125, 224)');
+      await page.addStyleTag({ content: '.chart { --chart-1: crimson }' });
+      expect(await stroke()).toBe('rgb(220, 20, 60)');
+    } finally { await close(); }
+  },
+));
 
 test('no rows, equal rows and one row lay out without NaN', () => {
   for (const rows of [undefined, [], [{ t: 'a', v: 0 }], [{ t: 'a', v: 5 }, { t: 'b', v: 5 }]]) {

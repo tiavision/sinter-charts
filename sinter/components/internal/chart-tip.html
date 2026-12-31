@@ -19,10 +19,11 @@
     <template data-sn-if="plot.kind === 'scatter' && spot"><circle class="ring" data-sn-attr="{ cx: x + '%', cy: y + '%', r: (spot ? spot.r : 0) + 2 }"></circle></template>
     <svg class="box" data-sn-attr="{ x: x.toFixed(2) + '%', y: y.toFixed(2) + '%' }">
       <rect class="card" rx="4" data-sn-attr="{ x: left + 'em', y: top + 'em', width: plot.tipWidth + 'em', height: 2.5 + plot.labels.length * 1.5 + 'em' }"></rect>
-      <text class="strong" data-sn-attr="{ x: left + 0.875 + 'em', y: top + 1.625 + 'em' }" data-sn-text="plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row]"></text>
+      <template data-sn-if="plot.dates.tip && plot.places.length"><text class="strong" data-sn-attr="{ x: left + 0.875 + 'em', y: top + 1.625 + 'em' }" data-sn-text="new Date(plot.times[i]).toLocaleString($locale, plot.dates.tip)"></text></template>
+      <template data-sn-else><text class="strong" data-sn-attr="{ x: left + 0.875 + 'em', y: top + 1.625 + 'em' }" data-sn-text="plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row]"></text></template>
       <template data-sn-for="(l, k) in plot.labels" data-sn-key="k"><g data-sn-let="{ v: plot.cells[row + 1 + k] }">
         <rect width="0.875em" height="0.25em" data-sn-attr="{ x: left + 0.875 + 'em', y: top + 2.875 + k * 1.5 + 'em', fill: plot.series[spot ? spot.k : k].color }"></rect>
-        <text class="strong" data-sn-attr="{ x: left + 2.25 + 'em', y: top + 3.375 + k * 1.5 + 'em' }" data-sn-text="v === null ? '–' : number(v, { maximumFractionDigits: plot.digits })"></text>
+        <text class="strong" data-sn-attr="{ x: left + 2.25 + 'em', y: top + 3.375 + k * 1.5 + 'em' }" data-sn-text="v === null ? '–' : number(v, plot.formats[k].options) + plot.formats[k].suffix"></text>
         <text class="name" text-anchor="end" data-sn-attr="{ x: left + plot.tipWidth - 0.875 + 'em', y: top + 3.375 + k * 1.5 + 'em' }" data-sn-text="spot && spot.share !== null ? (spot.share < 0.01 ? '<' : '') + number(spot.share < 0.01 ? 0.01 : spot.share, { style: 'percent' }) : l"></text>
       </g></template>
     </svg>

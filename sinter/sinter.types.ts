@@ -1,30 +1,53 @@
 /** the names of T's fields that hold an F, or nothing: a text where a chart needs a number is a build error */
 export type KeyOf<T extends object, F> = { [K in keyof T & string]-?: NonNullable<T[K]> extends F ? K : never }[keyof T & string];
-/** a field with a number, or one with the name the legend, the tooltip and the table show */
-export type Field<T extends object> = KeyOf<T, number> | { key: KeyOf<T, number>; label?: string };
+/**
+ * How numbers are written: `Intl.NumberFormat`'s options, in the page's language, and `suffix`, a text after the number
+ * for a unit Intl has not: `{ style: 'currency', currency: 'EUR' }`, `{ style: 'percent' }`, `{ suffix: ' kWh' }`.
+ */
+export type Format = Omit<Intl.NumberFormatOptions, 'style' | 'currency' | 'unit'> & { suffix?: string } & (
+  | { style?: 'decimal' | 'percent' }
+  | { style: 'currency'; currency: string }
+  | { style: 'unit'; unit: string });
+/** a field with a number, or one with the name the legend, the tooltip and the table show, and how they write its numbers */
+export type Field<T extends object> = KeyOf<T, number> | { key: KeyOf<T, number>; label?: string; format?: Format };
 
 /** a series of a line, an area or a bar chart; `color` is any CSS color, and stays with the series wherever it is in the list */
-export type SeriesField<T extends object> = Field<T> | { key: KeyOf<T, number>; label?: string; color?: string };
+export type SeriesField<T extends object> = Field<T> | { key: KeyOf<T, number>; label?: string; format?: Format; color?: string };
 
+/** `Intl.DateTimeFormat`'s options, without a time zone: a chart's times are in UTC. `{ month: 'short', year: '2-digit' }` */
+export type DateFormat = Omit<Intl.DateTimeFormatOptions, 'timeZone' | 'timeZoneName'>;
+/** How a time axis writes its dates: `axis` below the plot, `tip` in the tooltip and the table. Either without the other is as without `dates`. */
+export interface Dates { axis?: DateFormat; tip?: DateFormat }
+/** The axis with the values: it reaches at least from `min` to `max`, further where a value is, to the next round number. */
+export interface ValueAxis {
+  min?: number;
+  max?: number;
+  /** of the axis, and of every field without a `format` of its own */
+  format?: Format;
+}
 /** The fields to draw. Typed by the rows, so a misspelled field is a build error. */
-export interface Options<T extends object> {
+export interface Options<T extends object> extends ValueAxis {
   x: keyof T & string;
   y: SeriesField<T> | readonly SeriesField<T>[];
 }
 /** `time`: `x` is an ISO date or time, or ms: rows are as far apart as their times, which are shown in UTC */
-export type LineOptions<T extends object> = (Options<T> & { time?: false }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true });
+export type TimeOptions<T extends object> = (Options<T> & { time?: false; dates?: undefined }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true; dates?: Dates });
+/** `zero: false`: the axis fits the values, and need not start at zero. Only of lines: an area and a bar show a value by their size. */
+export type LineOptions<T extends object> = TimeOptions<T> & { zero?: boolean };
 /** `stacked`: each series on top of the one before; for values from zero up */
-export type AreaOptions<T extends object> = LineOptions<T> & { stacked?: boolean };
+export type AreaOptions<T extends object> = TimeOptions<T> & { stacked?: boolean };
 /** `line`: a line over the bars, not a bar */
-export type BarField<T extends object> = SeriesField<T> | { key: KeyOf<T, number>; label?: string; color?: string; line: boolean };
+export type BarField<T extends object> = SeriesField<T> | { key: KeyOf<T, number>; label?: string; format?: Format; color?: string; line: boolean };
 /** `stacked`: the series of a row in one bar, not side by side; `horizontal`: from left to right, for long names, without lines */
-export type BarOptions<T extends object> = { x: keyof T & string; stacked?: boolean } & (
+export type BarOptions<T extends object> = ValueAxis & { x: keyof T & string; stacked?: boolean } & (
   | { y: BarField<T> | readonly BarField<T>[]; horizontal?: false }
   | { y: SeriesField<T> | readonly SeriesField<T>[]; horizontal: true });
 export interface PieOptions<T extends object> {
   /** a slice's name */
   x: keyof T & string;
   y: Field<T>;
+  /** of a value, where `y` has no `format` of its own */
+  format?: Format;
   /** the name of the slice that the smallest are in, past eight: "Other" */
   other?: string;
 }
@@ -40,11 +63,13 @@ export interface ScatterOptions<T extends object> {
 }
 
 export type Kind = 'line' | 'bar' | 'pie' | 'scatter';
-/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`. */
-export interface Tick { at: number; value: string | number; day: string; line: boolean }
+/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`; `time`: in ms, of a tick on a time axis. */
+export interface Tick { at: number; value: string | number; day: string; time?: number; line: boolean }
 export interface Bar { x: number; y: number; w: number; h: number }
 /** A slice's middle or a point: `r` in px, `k` its color, `row` its row in `cells`; a slice's `end` in turns, `share` of the whole */
 export interface Spot { x: number; y: number; r: number; k: number; row: number; end: number; share: number | null }
+/** A number as the markup writes it: `options` for sinter's number(), then `suffix`. */
+export interface Written { options: Intl.NumberFormatOptions; suffix: string }
 /** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero. */
 export interface Series { label: string; color: string; share: number | null; path: string; area: string; bars: Bar[] }
 
@@ -60,6 +85,10 @@ export interface Plot {
   series: Series[];
   yTicks: Tick[];
   xTicks: Tick[];
+  /** the app's own way to write the dates, as Intl's options */
+  dates: { axis?: Intl.DateTimeFormatOptions; tip?: Intl.DateTimeFormatOptions };
+  /** each row's time on a time axis, in ms */
+  times: number[];
   /** where each row is on a time axis; empty where rows are evenly spaced */
   places: number[];
   /** of a pie and a scatter chart */
@@ -73,8 +102,10 @@ export interface Plot {
   /** the ends of the y axis */
   low: number;
   high: number;
-  /** how many decimals a number shows at most */
-  digits: number;
+  /** how the numbers of each label are written, and those on the axes and in a doughnut's middle */
+  formats: Written[];
+  xFormat: Written;
+  yFormat: Written;
   /** in em */
   tipWidth: number;
 }

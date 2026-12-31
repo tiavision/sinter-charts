@@ -51,7 +51,7 @@ export function dateFormat(times: readonly number[]): (time: number) => string {
 /** At most `count` round times from `first` to `last`: midnights, Mondays, the first of a month or of a year. */
 export function timeTicks(first: number, last: number, count: number): Tick[] {
   const span = last - first, ticks: Tick[] = [];
-  const add = (time: number, value: string, day = '') => { ticks.push({ at: span ? Math.round(((time - first) / span) * 10000) / 100 : 50, value, day, line: false }); };
+  const add = (time: number, value: string, day = '') => { ticks.push({ at: span ? Math.round(((time - first) / span) * 10000) / 100 : 50, value, day, time, line: false }); };
   const step = STEPS.find((s) => span / s <= count - 1);
   if (step) {
     const from = step === 7 * DAY ? 4 * DAY : 0; // 1970 began on a Thursday
