@@ -442,7 +442,7 @@ charts.bar(visits, { x: 'month', y: [
 
 - The default colors follow the page's CSS `color-scheme` (`:root { color-scheme: light dark }`); without one they are the
   light ones.
-- The default colors are chosen for color-blind readers next to each other; your own are not checked. Past three groups in a
+- The default colors have a contrast of 3:1 or more on white, and in the dark on a dark page. They are chosen for color-blind readers next to each other; your own are not checked. Past three groups in a
   scatter chart, some of the defaults are hard to tell apart too.
 - Lines of more than 1,500 points are drawn for a width of 2px: thinner ones can show gaps in a wide chart.
 

@@ -62,22 +62,22 @@
     writes both colors side by side until the page sets a `color-scheme`.
   */
   @property --chart-s0 { syntax: '<color>'; inherits: true; initial-value: #257de0; }
-  @property --chart-s1 { syntax: '<color>'; inherits: true; initial-value: #f47230; }
-  @property --chart-s2 { syntax: '<color>'; inherits: true; initial-value: #00b894; }
-  @property --chart-s3 { syntax: '<color>'; inherits: true; initial-value: #f2a600; }
-  @property --chart-s4 { syntax: '<color>'; inherits: true; initial-value: #ee7fac; }
-  @property --chart-s5 { syntax: '<color>'; inherits: true; initial-value: #008a17; }
+  @property --chart-s1 { syntax: '<color>'; inherits: true; initial-value: #e8601c; }
+  @property --chart-s2 { syntax: '<color>'; inherits: true; initial-value: #009d86; }
+  @property --chart-s3 { syntax: '<color>'; inherits: true; initial-value: #b98100; }
+  @property --chart-s4 { syntax: '<color>'; inherits: true; initial-value: #e2609c; }
+  @property --chart-s5 { syntax: '<color>'; inherits: true; initial-value: #007a14; }
   @property --chart-s6 { syntax: '<color>'; inherits: true; initial-value: #6a4ce2; }
-  @property --chart-s7 { syntax: '<color>'; inherits: true; initial-value: #ec4647; }
+  @property --chart-s7 { syntax: '<color>'; inherits: true; initial-value: #dd3b3c; }
   .chart {
     --chart-s0: var(--chart-1, light-dark(#257de0, #338ced));
-    --chart-s1: var(--chart-2, light-dark(#f47230, #e76624));
-    --chart-s2: var(--chart-3, light-dark(#00b894, #00a888));
-    --chart-s3: var(--chart-4, light-dark(#f2a600, #d28e05));
-    --chart-s4: var(--chart-5, light-dark(#ee7fac, #e24d8b));
-    --chart-s5: var(--chart-6, light-dark(#008a17, #0aac23));
+    --chart-s1: var(--chart-2, light-dark(#e8601c, #e76624));
+    --chart-s2: var(--chart-3, light-dark(#009d86, #00a888));
+    --chart-s3: var(--chart-4, light-dark(#b98100, #d28e05));
+    --chart-s4: var(--chart-5, light-dark(#e2609c, #e24d8b));
+    --chart-s5: var(--chart-6, light-dark(#007a14, #0aac23));
     --chart-s6: var(--chart-7, light-dark(#6a4ce2, #9887ef));
-    --chart-s7: var(--chart-8, light-dark(#ec4647, #eb6263));
+    --chart-s7: var(--chart-8, light-dark(#dd3b3c, #eb6263));
     margin: 0; font-size: 0.875rem;
     /* the title, the plot with the room for its labels and the table's summary: the place is kept until there is data. Room for the axes' titles is not known before. */
     min-block-size: calc(var(--chart-height, 14rem) + 0.875rem + var(--chart-text-size, 0.75rem) * 2.3333 + 2lh);
