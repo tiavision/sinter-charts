@@ -257,6 +257,23 @@ charts.bar(visits, {
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+**Bars over time**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/bars-time-dark.png"><img alt="Bars over time, with gaps at the weekends" src="docs/pictures/bars-time-light.png" width="400"></picture>
+
+```js
+charts.bar(sales, {
+  x: 'day',
+  y: 'orders',
+  time: true,
+})
+```
+
+</td>
+</tr>
 </table>
 
 ## Options
@@ -265,7 +282,7 @@ charts.bar(visits, {
 | --- | --- |
 | Line | `charts.line(rows, { x, y, time, dates, zero, min, max, format })` |
 | Area | `charts.area(rows, { x, y, time, dates, stacked, min, max, format })` |
-| Bars | `charts.bar(rows, { x, y, stacked, horizontal, min, max, format })` |
+| Bars | `charts.bar(rows, { x, y, time, dates, stacked, horizontal, min, max, format })` |
 | Bars and lines | `charts.bar(rows, { x, y: ['visits', { key: 'goal', line: true }] })` |
 | Pie, doughnut | `charts.pie(rows, { x, y, format })`, `charts.doughnut(rows, { x, y, format })`: `x` names the slices |
 | Scatter, bubbles | `charts.scatter(rows, { x, y, by, title, size })`: a color per value of `by`, a bubble's area is `size` |
@@ -274,6 +291,11 @@ charts.bar(visits, {
 - `time: true`: `x` is an ISO date or time, or milliseconds. Rows are sorted and as far apart as their times, the labels
   are round dates, and rows without a valid time are left out. Times are shown in UTC, the same in the build and in every
   browser; one without an offset is taken as UTC.
+- Bars with `time: true` are as wide as the shortest time between two rows allows, so a day without a row is a gap. Give them
+  one row per day, week or month: over single moments they are hairlines. Their labels are the rows' own dates.
+- Where there is no room for all labels below a chart, on a phone for one, every second one or more are left out, with CSS
+  alone. Names are cut after 19 characters; `horizontal` bars have room for each of them.
+- A missing value (`null`) is a gap in a line, and a value with none beside it a dot.
 - `zero: false`: a line's axis fits its values instead of starting at zero, for a weight or a temperature. Areas and bars show
   a value by their size, so theirs always has the zero (`SN208`).
 - `min`, `max`: the axis reaches at least there, for a scale that ends at 100 or two charts side by side. It goes on to
@@ -292,7 +314,7 @@ charts.bar(visits, {
 - Numbers and dates are in the page's language, through sinter's `number()` and `date()`. Give the page a `<html lang>`:
   without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
   about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
-- Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines.
+- Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines and no time axis.
 - Each call lays a chart out: a pure function (`sinter/plot.ts`), so it folds at build time. The fields are typed by the
   rows: a misspelled one, or a text where a number belongs, is `SN208`.
 - A pie has at most eight slices: the smallest of more are one, "Other" (`other` names it). The table has them all.
@@ -431,7 +453,7 @@ points the dots are small squares, which halves it.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
 - A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; uPlot and Chart.js: 0).
 - No logarithmic scale, radar charts, time zones or more than eight series colors.
-- Bars and points have no time axis: bars are evenly spaced.
+- Scatter charts and horizontal bars have no time axis.
 - 10,000 rows on a time axis take about 8 ms more per update than evenly spaced ones.
 
 ## Working on it
