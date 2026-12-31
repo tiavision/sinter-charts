@@ -9,7 +9,7 @@
   An app's own `dates` need Intl and $locale, so they are written in the browser: sinter's date() has only its four styles.
 -->
 <template data-sn-props="{ plot: Plot; label: string }">
-  <div class="ltr"><svg class="plot" role="img" data-sn-class="{ dense: plot.dense }" data-sn-attr="{ 'aria-label': [label, ...plot.lines.map((l) => l.label + ' ' + (l.across ? number(l.value, plot.yFormat.options) + plot.yFormat.suffix : number(l.value, plot.xFormat.options) + plot.xFormat.suffix))].join(', ') }">
+  <div class="ltr"><svg class="plot" role="img" data-sn-class="{ dense: plot.dense }" data-sn-let="{ at: plot.lines.map((l) => l.day ? date(l.day.slice(0, 10)) + l.day.slice(10) : number(l.value, l.format.options) + l.format.suffix) }" data-sn-attr="{ 'aria-label': [label, ...plot.lines.map((l, i) => l.label + ' ' + at[i])].join(', ') }">
     <template data-sn-if="plot.yTitle"><text class="title" x="0" y="0" dy="-1.1667em" data-sn-text="plot.yTitle"></text></template>
     <template data-sn-if="plot.xTitle"><text class="title middle" x="50%" y="100%" dy="3em" data-sn-text="plot.xTitle"></text></template>
     <template data-sn-for="(t, i) in plot.yTicks" data-sn-key="i"><g><template data-sn-if="t.line"><line x1="0" x2="100%" data-sn-attr="{ y1: t.at + '%', y2: t.at + '%' }"></line></template><text class="y" x="-8" dy="0.33em" data-sn-attr="{ y: t.at + '%' }" data-sn-text="typeof t.value === 'number' ? number(t.value, plot.yFormat.options) + plot.yFormat.suffix : t.day && !date('2026-12-01', 'long').includes('December') ? date(t.day, 'short') : t.value"></text></g></template>
@@ -25,8 +25,8 @@
       <template data-sn-if="plot.labels.length > 2"><g><template data-sn-for="(s, i) in plot.spots" data-sn-key="i"><circle data-sn-attr="{ cx: s.x + '%', cy: s.y + '%', r: s.r, fill: plot.series[s.k].color, stroke: plot.series[s.k].color }"></circle></template></g></template>
     </g></template>
     <template data-sn-for="(l, i) in plot.lines" data-sn-key="i"><g class="ref" data-sn-attr="{ color: l.color }">
-      <template data-sn-if="l.across"><g><line x1="0" x2="100%" data-sn-attr="{ y1: l.at + '%', y2: l.at + '%' }"></line><text class="end" x="100%" data-sn-attr="{ y: l.at + '%', dy: l.at < 10 ? '1.1em' : '-0.4em' }" data-sn-text="l.label || number(l.value, plot.yFormat.options) + plot.yFormat.suffix"></text></g></template>
-      <template data-sn-else><g><line y1="0" y2="100%" data-sn-attr="{ x1: l.at + '%', x2: l.at + '%' }"></line><text y="0" dy="1em" data-sn-class="{ end: l.at > 50 }" data-sn-attr="{ x: l.at + '%', dx: l.at > 50 ? '-0.4em' : '0.4em' }" data-sn-text="l.label || number(l.value, plot.xFormat.options) + plot.xFormat.suffix"></text></g></template>
+      <template data-sn-if="l.across"><g><line x1="0" x2="100%" data-sn-attr="{ y1: l.at + '%', y2: l.at + '%' }"></line><text data-sn-class="{ end: !l.left }" data-sn-attr="{ x: l.left ? '0' : '100%', dx: l.left ? '0.4em' : '0', y: l.at + '%', dy: l.dy + 'em' }" data-sn-text="l.label || at[i]"></text></g></template>
+      <template data-sn-else><g><line y1="0" y2="100%" data-sn-attr="{ x1: l.at + '%', x2: l.at + '%' }"></line><text y="0" data-sn-class="{ end: !l.left }" data-sn-attr="{ x: l.at + '%', dx: l.left ? '0.4em' : '-0.4em', dy: l.dy + 'em' }" data-sn-text="l.label || at[i]"></text></g></template>
     </g></template>
   </svg></div>
 </template>

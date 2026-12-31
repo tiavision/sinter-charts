@@ -6,7 +6,7 @@
   lifted, until the next tap elsewhere; one that starts to scroll takes it away. To a screen reader the plot is a slider,
   which has the arrow keys and says each value.
 -->
-<template data-sn-props="{ plot: Plot; label: string }">
+<template data-sn-props="{ plot: Plot; label: string; other: string }">
   <div data-sn-state="{ px: null, py: 0, ratio: 1, key: null, open: false }" data-sn-let="{
     count: plot.kind === 'pie' || plot.kind === 'scatter' ? plot.spots.length : plot.n,
     at: plot.horizontal ? py : Number(px),
@@ -18,7 +18,7 @@
     row: (plot.spots.length ? plot.spots[Math.min(key ?? 0, count - 1)].row : Math.max(0, Math.min(key ?? 0, count - 1))) * (plot.labels.length + 1)
   }">
     <svg class="over" role="slider" tabindex="0" aria-valuemin="1"
-         data-sn-let="{ title: plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row], values: plot.labels.map((l, k) => plot.cells[row + 1 + k]), texts: plot.labels.map((l, k) => values[k] === null ? '–' : number(values[k], plot.formats[k].options) + plot.formats[k].suffix + ' ' + l) }"
+         data-sn-let="{ title: plot.places.length ? date(String(plot.cells[row]).slice(0, 10)) + String(plot.cells[row]).slice(10) : plot.cells[row] === '…' ? other : plot.cells[row], values: plot.labels.map((l, k) => plot.cells[row + 1 + k]), texts: plot.labels.map((l, k) => values[k] === null ? '–' : number(values[k], plot.formats[k].options) + plot.formats[k].suffix + ' ' + l) }"
          data-sn-attr="{ 'aria-label': label, 'aria-valuemax': Math.max(count, 1), 'aria-valuenow': Math.max(0, Math.min(key ?? 0, count - 1)) + 1, 'aria-valuetext': key === null || !count ? '' : title + ': ' + texts.join(', ') }"
          data-sn-on-pointermove="px = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width; py = ($event.clientY - $el.getBoundingClientRect().top) / $el.getBoundingClientRect().height; ratio = $el.getBoundingClientRect().width / $el.getBoundingClientRect().height; key = null"
          data-sn-on-pointerdown="px = ($event.clientX - $el.getBoundingClientRect().left) / $el.getBoundingClientRect().width; py = ($event.clientY - $el.getBoundingClientRect().top) / $el.getBoundingClientRect().height; ratio = $el.getBoundingClientRect().width / $el.getBoundingClientRect().height; key = null"
@@ -34,7 +34,7 @@
          data-sn-on-keydown-end="key = count - 1"
          data-sn-on-keydown-escape="key = null; px = null">
       <rect width="100%" height="100%" fill="transparent"></rect>
-      <template data-sn-for="j in [i].filter((j) => j >= 0)" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i: j }"></chart-tip></template>
+      <template data-sn-for="j in [i].filter((j) => j >= 0)" data-sn-key="'tip'"><chart-tip data-sn-with="{ plot, i: j, other }"></chart-tip></template>
     </svg>
     <details data-sn-show="plot.n" data-sn-on-toggle="open = $el.open"><summary><slot name="table"></slot></summary><template data-sn-if="open"><chart-table data-sn-with="{ plot }"></chart-table></template></details>
   </div>

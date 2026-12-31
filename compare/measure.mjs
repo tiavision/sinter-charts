@@ -52,7 +52,7 @@ function watch() {
   });
 }
 
-async function load(url) {
+async function load(url, charts = true) {
   const context = await browser.newContext({ viewport: { width: 412, height: 900 } });
   const page = await context.newPage(), cdp = await context.newCDPSession(page);
   const bytes = { html: 0, js: 0, css: 0 }, types = new Map();
@@ -63,7 +63,7 @@ async function load(url) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.addInitScript(watch);
   await page.goto(url);
-  await page.waitForFunction(() => window.__m.drawn > 0, null, { timeout: 20_000 });
+  await page.waitForFunction((charts) => (charts ? window.__m.drawn > 0 : document.querySelector('main p')), charts, { timeout: 20_000 });
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => ({ ...window.__m, fcp: performance.getEntriesByName('first-contentful-paint')[0].startTime }));
   await context.close();
@@ -72,11 +72,16 @@ async function load(url) {
 
 const results = { load: {}, update: {}, types: {} };
 for (const [name, path, data] of [['static', '/static/', false], ['API', '/remote/', false], ['API, embedded by the server', '/remote/', true]]) {
-  if (RUNS) for (const app of ['sinter', 'uplot', 'chartjs']) {
+  if (!RUNS) continue;
+  let base = 0;
+  if (path === '/remote/') { const s = await serve('base', data); base = (await load(s.url + path, false)).js; s.close(); }
+  for (const app of ['sinter', 'uplot', 'chartjs']) {
     const s = await serve(app, data), runs = [];
     for (let i = 0; i < RUNS; i++) runs.push(await load(s.url + path));
     s.close();
     const r = Object.fromEntries(Object.keys(runs[0]).map((k) => [k, Math.round(median(runs.map((x) => x[k])) * 1000) / 1000]));
+    // what the charts add to a page over the same data
+    r.added = r.js - base;
     (results.load[name] ??= {})[app] = r;
     console.log(name.padEnd(28), app.padEnd(8), r);
   }

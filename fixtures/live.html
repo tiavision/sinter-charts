@@ -29,6 +29,7 @@
     <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true }] }), label: 'Bars and a line' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.bar(sales, { x: 'day', y: 'orders', time: true }), label: 'Bars over time: orders' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: 'visits', lines: [{ y: 8000, label: 'target' }], xTitle: '2026', yTitle: 'visits' }), label: 'With a target' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true, lines: [{ x: '2025-12-12', label: 'new cache' }] }), label: 'With an event' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true, zero: false, format: { suffix: ' s' } }), label: 'Not from zero' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: 'cost', format: { style: 'currency', currency: 'EUR' } }), label: 'Money' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true, dates: { axis: { month: 'short', year: '2-digit' }, tip: { weekday: 'short', day: 'numeric', month: 'long' } } }), label: 'Dates' }"></chart-plot>

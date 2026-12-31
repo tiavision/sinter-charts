@@ -1,4 +1,5 @@
-// Builds the three apps: the same pages with sinter-charts, with Chart.js and with uPlot.
+// Builds the three apps: the same pages with sinter-charts, with Chart.js and with uPlot; and `base`, a page over the same
+// API without a chart, whose JavaScript is the app's own.
 //   node compare/build.mjs [app]
 import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,7 +7,7 @@ import { build } from 'vite';
 import sinter from '@tiaforge-ui/sinter/vite';
 
 const HERE = import.meta.dirname;
-const apps = { sinter: ['static', 'remote', 'live', 'types'], chartjs: ['static', 'remote', 'live', 'tuned', 'types'], uplot: ['static', 'remote', 'live'] };
+const apps = { base: ['remote'], sinter: ['static', 'remote', 'live', 'types'], chartjs: ['static', 'remote', 'live', 'tuned', 'types'], uplot: ['static', 'remote', 'live'] };
 for (const [app, pages] of Object.entries(apps)) {
   if (process.argv[2] && process.argv[2] !== app) continue;
   const root = join(HERE, app);

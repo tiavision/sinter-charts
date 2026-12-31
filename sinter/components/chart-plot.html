@@ -4,22 +4,40 @@
 
   Slots: `empty`, in the plot's place while there are no rows; `table`, the text that opens the table.
 
+  Its own texts are in the page's language, told by the names of two months: an expression with $locale would run in the
+  browser. Languages that are not here have the English ones.
+
   Its tooltip and table are chosen per use, at build time: where the build knows the data, every point's tooltip is in
   the HTML and shown with :hover, so the page needs no script (<chart-hover>); otherwise there is one
   tooltip, for the point the pointer is at, so an update writes the lines and little else (<chart-live>).
 -->
 <template data-sn-props="{ plot: Plot; label: string }">
-  <figure class="chart">
+  <figure class="chart" data-sn-let="{
+    months: date('2026-03-01', 'long') + date('2026-12-01', 'long'),
+    words: [
+      ['Dezember', 'Als Tabelle', 'Sonstige'],
+      ['décembre', 'En tableau', 'Autres'],
+      ['diciembre', 'Ver como tabla', 'Otros'],
+      ['dicembre', 'Come tabella', 'Altro'],
+      ['dezembro', 'Ver como tabela', 'Outros'],
+      ['maart', 'Als tabel', 'Overig'],
+      ['marts', 'Vis som tabel', 'Andre'],
+      ['desember', 'Vis som tabell', 'Andre'],
+      ['mars', 'Visa som tabell', 'Övriga'],
+      ['grudnia', 'Pokaż jako tabelę', 'Inne'],
+      ['', 'Show as table', 'Other']
+    ].find((w) => months.includes(w[0])) ?? ['', '', '']
+  }">
     <figcaption data-sn-text="label"></figcaption>
     <!-- a prop is its expression, run at every read; a list's item is a value: the chart is laid out once per change -->
     <template data-sn-for="p in [plot]" data-sn-key="'chart'"><div class="chart-in" data-sn-class="{ below: p.xTitle, above: p.yTitle }">
       <template data-sn-if="p.series.length > 1 || p.kind === 'pie'">
-        <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" rx="1.5" data-sn-attr="{ y: p.kind === 'bar' && s.path ? 3.5 : 0, height: p.kind === 'bar' && s.path ? 3 : 10, fill: s.color }"></rect></svg><span data-sn-text="s.label"></span><template data-sn-if="s.share !== null"><b data-sn-text="((s.share ?? 0) < 0.01 ? '<' : '') + number((s.share ?? 0) < 0.01 ? 0.01 : s.share ?? 0, { style: 'percent' })"></b></template></li></template></ul>
+        <ul><template data-sn-for="(s, k) in p.series" data-sn-key="k"><li><svg width="10" height="10"><rect width="10" rx="1.5" data-sn-attr="{ y: p.kind === 'bar' && s.path ? 3.5 : 0, height: p.kind === 'bar' && s.path ? 3 : 10, fill: s.color }"></rect></svg><span data-sn-text="s.label === '…' ? words[2] : s.label"></span><template data-sn-if="s.share !== null"><b data-sn-text="((s.share ?? 0) < 0.01 ? '<' : '') + number((s.share ?? 0) < 0.01 ? 0.01 : s.share ?? 0, { style: 'percent' })"></b></template></li></template></ul>
       </template>
       <div class="body" data-sn-class="{ mid: p.gutter === 6, far: p.gutter === 9, round: p.kind === 'pie' }">
         <chart-drawing data-sn-with="{ plot: p, label }"></chart-drawing>
-        <template data-sn-if="$build && (!!p || !p)"><chart-hover data-sn-with="{ plot: p, label }"><slot name="table" slot="table">Show as table</slot></chart-hover></template>
-        <template data-sn-else><chart-live data-sn-with="{ plot: p, label }"><slot name="table" slot="table">Show as table</slot></chart-live></template>
+        <template data-sn-if="$build && (!!p || !p)"><chart-hover data-sn-with="{ plot: p, label, other: words[2] }"><slot name="table" slot="table"><span data-sn-text="words[1]"></span></slot></chart-hover></template>
+        <template data-sn-else><chart-live data-sn-with="{ plot: p, label, other: words[2] }"><slot name="table" slot="table"><span data-sn-text="words[1]"></span></slot></chart-live></template>
         <template data-sn-if="!p.n"><div class="empty"><slot name="empty"></slot></div></template>
       </div>
     </div></template>
@@ -61,8 +79,10 @@
     --chart-s6: var(--chart-7, light-dark(#6a4ce2, #9887ef));
     --chart-s7: var(--chart-8, light-dark(#ec4647, #eb6263));
     margin: 0; font-size: 0.875rem;
+    /* the title, the plot with the room for its labels and the table's summary: the place is kept until there is data. Room for the axes' titles is not known before. */
+    min-block-size: calc(var(--chart-height, 14rem) + 0.875rem + var(--chart-text-size, 0.75rem) * 2.3333 + 2lh);
   }
-  /* the plot with the room above and below it, for its labels and titles, and the table's summary: the place is kept until there is data */
+  /* the plot with the room above and below it, for its labels and titles, and the table's summary: the place is kept while there are no rows */
   .chart-in { --text: var(--chart-text-size, 0.75rem); --top: 0.875rem; --bottom: calc(var(--text) * 2.3333); min-block-size: calc(var(--chart-height, 14rem) + var(--top) + var(--bottom) + 1lh); }
   .above { --top: calc(0.875rem + var(--text) * 1.5); }
   .below { --bottom: calc(var(--text) * 3.8333); }

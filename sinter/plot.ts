@@ -1,7 +1,7 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
 import { dateFormat, rowTicks, timeOf, timeTicks } from './time.js';
-import type { AreaOptions, Bar, BarField, BarOptions, Cells, DateFormat, Dates, Field, Format, KeyOf, LineOptions, PieOptions, Plot, Reference, ScatterLine, ScatterOptions, Series, Spark, SparkOptions, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
+import type { AreaOptions, Bar, BarField, BarOptions, Cells, DateFormat, Dates, Field, Format, KeyOf, LineOptions, PieOptions, Plot, Reference, ScatterLine, ScatterOptions, Series, Spark, SparkOptions, Spot, Tick, TimeLine, ValueLine, ValueAxis, Written } from './sinter.types.js';
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
@@ -16,6 +16,10 @@ const SLICES = 8;
 const BUBBLE = 22;
 /** The longest name on an axis, in characters. */
 const NAME = 19;
+/** The name of a pie's smallest slices, which the markup writes in the page's language. */
+const REST = '…';
+/** Past how many rows a chart has no tooltips in the HTML. */
+const IN_HTML = 200;
 /** As wide as a plot is on the smallest phones, in em: labels that fit there are always shown. */
 const NARROWEST = 16;
 const PLAIN: Written = { options: {}, suffix: '' };
@@ -45,6 +49,9 @@ function extra(format: Format): number {
     : format.style === 'unit' ? (format.unitDisplay === 'long' ? format.unit.length + 2 : 5) : format.style === 'percent' ? 2 : 0;
   return unit + (format.suffix?.length ?? 0);
 }
+
+/** a short text that is another for other data: what tells two charts of a page apart */
+const digest = (text: string) => { let h = 5381; for (let i = 0; i < text.length; i++) h = (h * 33 + text.charCodeAt(i)) % 4294967296; return h.toString(36); };
 
 const inUTC = (f: DateFormat) => ({ ...f, timeZone: 'UTC' });
 
@@ -87,17 +94,17 @@ const series = (k: number, label: string, more: Partial<Series> = {}): Series =>
 /** What all charts have; `formats` are the fields', `x` and `y` the axes'. The tooltip is as wide as its longest line, about 0.6em a character: no text is measured. A date is longer in words than its title. */
 function plot(cells: Cells, labels: readonly string[], formats: readonly Format[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
   const width = labels.length + 1;
-  let title = 0;
+  let title = cells.at(-width) === REST ? 8 : 0;
   for (let i = 0; i < cells.length; i += width) title = Math.max(title, String(cells[i]).length);
   return {
-    stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], xTitle: '', yTitle: '', lines: [], dates: {}, times: [], places: [], spots: [], total: null, low: 0, high: 1,
+    stacked: false, horizontal: false, dense: false, id: cells.length <= IN_HTML * width * 2 ? digest(JSON.stringify([cells, more.series.map((s) => s.color)])) : '', gutter: 3.5, yTicks: [], xTicks: [], xTitle: '', yTitle: '', lines: [], dates: {}, times: [], places: [], spots: [], total: null, low: 0, high: 1,
     cells, labels, formats: formats.map((f) => written(f, digits)), xFormat: PLAIN, yFormat: PLAIN,
     tipWidth: Math.ceil((3.375 + 0.585 * Math.max(more.dates?.tip ? dateLength(more.dates.tip as DateFormat) : title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1 + Math.max(...formats.map(extra)))) * 8) / 8,
     ...more,
   };
 }
 
-interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean | undefined; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates | undefined; xTitle?: string; yTitle?: string }
+interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean | undefined; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates | undefined; lines?: readonly (ValueLine | TimeLine)[]; xTitle?: string; yTitle?: string }
 
 function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format, dates = {}, lines = [], xTitle = '', yTitle = '' }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
   const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf), formats = fields.map((f) => formatOf(f, format));
@@ -156,7 +163,12 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
     ...(horizontal ? { xFormat: scale } : { yFormat: scale }),
     kind, n, stacked, horizontal, low, high, yTicks,
     xTitle: horizontal ? yTitle : xTitle, yTitle: horizontal ? xTitle : yTitle,
-    lines: n ? lines.map((l) => reference(l, l.y, at, !horizontal)) : [],
+    lines: placed(!n ? [] : lines.flatMap((l) => {
+      if (l.y !== undefined) return [reference(l, l.y, at, !horizontal)];
+      // a time outside the rows' is left out: a line far from them would press them together
+      const t = timeOf(l.x);
+      return t === null || !time || t < first || t > first + span ? [] : [reference(l, t, (v) => (span ? ((v - first + gap / 2) / (span + gap)) * 100 : 50), false, dateFormat([t])(t))];
+    }), scale, scale),
     dense: n > DENSE_LINE,
     gutter: gutter(yTicks, horizontal ? {} : shared),
     xTicks: roomy(horizontal ? values : names, horizontal ? shared : {}, dates.axis),
@@ -183,7 +195,7 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   });
 }
 
-function round<T extends object>(rows: Rows<T>, { x, y, format, other = 'Other' }: PieOptions<T>, hole: number): Plot {
+function round<T extends object>(rows: Rows<T>, { x, y, format, other = REST }: PieOptions<T>, hole: number): Plot {
   const cells = read(rows, (r) => r[x], [y]), n = cells.length / 2;
   const value = (row: number) => Math.max(0, Number(cells[row * 2 + 1]));
   let slices = Array.from({ length: n }, (_, row) => row).filter((row) => value(row) > 0);
@@ -239,7 +251,7 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
   const formats = fields.map((f) => formatOf(f)), [fx, fy] = formats as [Format, Format];
   return plot(cells, fields.map(labelOf), formats, Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
     kind: 'scatter', n, spots, xTitle, yTitle,
-    lines: any ? lines.map((l) => (upright(l) ? reference(l, l.x, h.at, false) : reference(l, l.y, v.at, true))) : [],
+    lines: placed(any ? lines.map((l) => (upright(l) ? reference(l, l.x, h.at, false) : reference(l, l.y, v.at, true))) : [], onAxis(fx, xTicks, h.digits), onAxis(fy, yTicks, v.digits)),
     dense: n > DENSE_SCATTER, xTicks: roomy(xTicks, fx), yTicks, low: v.low, high: v.high, gutter: gutter(yTicks, fy), xFormat: onAxis(fx, xTicks, h.digits), yFormat: onAxis(fy, yTicks, v.digits),
     series: Array.from(groups.keys(), (label, k) => series(k, label, { path: paths[k]! })),
   });
@@ -248,8 +260,35 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
 const upright = (l: ScatterLine): l is ScatterLine & { x: number } => 'x' in l;
 
 /** A line across the plot, or upright in it; `at` as x or y of the plot. */
-const reference = ({ label = '', color }: { label?: string; color?: string }, value: number, at: (v: number) => number, across: boolean): Reference =>
-  ({ at: pct(across ? 100 - at(value) : at(value)), value, across, label, color: color ?? null });
+const reference = ({ label = '', color }: { label?: string; color?: string }, value: number, at: (v: number) => number, across: boolean, day = ''): Reference =>
+  ({ at: pct(across ? 100 - at(value) : at(value)), value, day, format: PLAIN, across, label, color: color ?? null, left: false, dy: 0 });
+
+/** How much of the plot a line's label takes: of the height with its line, and of a phone's width for a character. */
+const TEXT_HIGH = 9, TEXT_WIDE = 2.6;
+
+/** The lines with places for their labels that keep off each other, as far as there are any: above or below a line at its right end, then at its left; beside an upright one, each a row lower. */
+function placed(lines: Reference[], x: Written, y: Written): Reference[] {
+  const taken: { left: boolean; from: number; to: number }[] = [], rows: { from: number; to: number }[][] = [], across = lines.filter((l) => l.across);
+  for (const l of lines) l.format = l.across ? y : x;
+  for (const l of across.toSorted((a, b) => a.at - b.at)) {
+    const spots = [false, true].flatMap((left) => (l.at < TEXT_HIGH ? [1] : l.at > 100 - TEXT_HIGH ? [0] : [0, 1]).map((below) => ({ left, below, from: l.at - TEXT_HIGH * (1 - below), to: l.at + TEXT_HIGH * below })));
+    const free = spots.filter((s) => !taken.some((t) => t.left === s.left && t.from < s.to && t.to > s.from));
+    // best where no other line goes through it
+    const spot = free.find((s) => !across.some((o) => o.at > s.from && o.at < s.to)) ?? free[0] ?? spots[0]!;
+    taken.push(spot);
+    l.left = spot.left; l.dy = spot.below ? 1.1 : -0.4;
+  }
+  for (const l of lines.filter((l) => !l.across).sort((a, b) => a.at - b.at)) {
+    const wide = TEXT_WIDE * (l.label.length || 11) + 2;
+    l.left = l.at <= 50;
+    const s = l.left ? { from: l.at, to: l.at + wide } : { from: l.at - wide, to: l.at };
+    let row = 0;
+    while (rows[row]?.some((t) => t.from < s.to && t.to > s.from)) row++;
+    (rows[row] ??= []).push(s);
+    l.dy = 1 + 1.25 * row;
+  }
+  return lines;
+}
 
 /** a line's path as an area: every stretch goes down, or up, to zero */
 const closed = (path: string, zero: number) => path.replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`);

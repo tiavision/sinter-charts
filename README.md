@@ -291,6 +291,24 @@ charts.bar(visits, {
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+**An event**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/event-dark.png"><img alt="Line over time with an upright line at an event" src="docs/pictures/event-light.png" width="400"></picture>
+
+```js
+charts.line(builds, {
+  x: 'day',
+  y: 'seconds',
+  time: true,
+  lines: [{ x: '2025-12-12', label: 'new cache' }],
+})
+```
+
+</td>
+</tr>
 </table>
 
 ### Sparklines
@@ -334,6 +352,8 @@ tooltip and no table, so its `label`, which a screen reader reads, should say wh
   the next round number, and further where a value is: nothing is cut off.
 - `lines`: lines at values to compare with, over the data: `[{ y: 8000, label: 'target', color: 'crimson' }]`. `y` is a value,
   so in horizontal bars the line is upright; a scatter chart also takes `{ x: 60 }`. Without a `label` it shows the value. The axis reaches to it.
+  With `time: true` also `{ x: '2026-12-12', label: 'release' }`, an upright line at a date or time; one outside the rows' times is left out.
+  Labels of lines close to each other are put above, below and at the other end, for up to about four.
 - `xTitle`, `yTitle`: what the axis of `x` and the one of the values are. A scatter chart has its fields' labels there, unless you
   give others, or `''` for none.
 - `format`: how numbers are written on the axis, in the tooltip and in the table: the options of
@@ -351,18 +371,19 @@ tooltip and no table, so its `label`, which a screen reader reads, should say wh
   without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
   about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
 - With a keyboard a chart is one stop for Tab: the arrow keys go from row to row, or from point to point, and a screen reader
-  says the values. That works without a script too. There, two charts of a page with the same `label` and fields are one stop together.
+  says the values. That works without a script too. There, two charts of a page with the same `label` and the same data are one stop together.
 - On a page from right to left a chart still goes from left to right.
 - Bars and lines share one axis: two scales in one chart mislead. Horizontal bars have no lines and no time axis.
 - Each call lays a chart out: a pure function (`sinter/plot.ts`), so it folds at build time. The fields are typed by the
   rows: a misspelled one, or a text where a number belongs, is `SN208`.
-- A pie has at most eight slices: the smallest of more are one, "Other" (`other` names it). The table has them all.
+- A pie has at most eight slices: the smallest of more are one, "Other", in the page's language (`other` names it). The table has them all.
 - `<chart-plot>` draws it. Positions are percentages, so it is responsive without a `ResizeObserver`. Where the build
   knows the data, every point's tooltip is in the HTML and shown with `:hover`, with no script. Where data arrives or
   changes in the browser, there is one tooltip, and the table's rows only while it is open.
 - The layout is the only TypeScript. Tooltips, the table and the pointer are sinter markup: state, handlers and bindings,
   no component script.
-- Slots: `empty` is shown in the plot's place while there are no rows, `table` is the text that opens the table:
+- Slots: `empty` is shown in the plot's place while there are no rows, `table` is the text that opens the table. Without it that text
+  is in the page's language: English, Danish, Dutch, French, German, Italian, Norwegian, Polish, Portuguese, Spanish or Swedish, else English:
 
   ```html
   <chart-plot data-sn-with="{ plot: charts.line(visits, { x: 'month', y: 'visits' }), label: 'Visits' }">
@@ -430,19 +451,22 @@ charts.bar(visits, { x: 'month', y: [
 `compare/` has the same pages three times: with this package, with uPlot 1.6.32 and with Chart.js 4.6.3, each of the two in a component as
 [islands.md](https://github.com/tiaforge/sinter/blob/main/docs/islands.md) shows it; Chart.js is tree-shaken and has its
 animation off. `npm run compare` builds and measures them. Medians of 5 loads in Chromium with a 412px viewport,
-1.6 Mbit/s, 150 ms latency, 4x CPU slowdown (2026-12-22):
+1.6 Mbit/s, 150 ms latency, 4x CPU slowdown (2026-12-31). The JavaScript is what the charts add: a page over the same API without
+a chart has 17 kB, sinter's runtime and the app's own, which is not counted.
 
 | Two charts on a page | sinter-charts | uPlot | Chart.js |
 | --- | --- | --- | --- |
 | Data from a file: JavaScript, gzip | 0 kB | 38 kB | 87 kB |
-| Data from a file: charts on screen | 0.42 s | 0.77 s | 1.09 s |
-| Data from an API: JavaScript, gzip | 25 kB | 38 kB | 87 kB |
-| Data from an API: charts on screen | 0.72 s | 0.87 s | 1.20 s |
-| API data embedded by the server: charts on screen | 0.56 s | 0.76 s | 1.09 s |
+| Data from a file: charts on screen | 0.42 s | 0.68 s | 1.01 s |
+| Data from an API: JavaScript, gzip | 25 kB | 21 kB | 71 kB |
+| Data from an API: charts on screen | 0.65 s | 0.73 s | 1.05 s |
+| API data embedded by the server: charts on screen | 0.53 s | 0.68 s | 1.00 s |
 
-A chart is on screen once its data is drawn, not only its axes. The JavaScript includes sinter's runtime.
+A chart is on screen once its data is drawn, not only its axes. With data from a file, the other two bring sinter's runtime with them,
+as they need a script there: it is counted, and the page with sinter-charts has none. About 10 of the 25 kB are the early script, which
+draws the charts before the page's own code has loaded.
 
-Every point of a line replaced (desktop speed, medians of 60 updates, of 30 for 100,000 points; making the new data is
+Every point of a line replaced (desktop speed, 2026-12-22, medians of 60 updates, of 30 for 100,000 points; making the new data is
 included, most of the time at 100,000). "Tuned" is Chart.js set up as its
 [performance guide](https://www.chartjs.org/docs/latest/general/performance.html) says: prepared data, a linear axis with
 known ends, decimation, no label measuring (`compare/chartjs/src/components/tuned-chart.ts`).
@@ -490,7 +514,7 @@ points the dots are small squares, which halves it.
 
 - A series of a stacked area that goes from above zero to below it is drawn as two areas, which overlap in time between the two rows.
 - A chart the build draws has no tooltips and no table past 200 points: they would all be in the HTML.
-- A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; uPlot and Chart.js: 0).
+- A chart that waits for an API shifts the layout slightly when its data arrives (CLS 0.01; uPlot and Chart.js: 0), and one with titles by their room.
 - No logarithmic scale, radar charts, time zones or more than eight series colors.
 - Scatter charts and horizontal bars have no time axis.
 - 10,000 rows on a time axis take about 8 ms more per update than evenly spaced ones.
@@ -503,3 +527,5 @@ npx playwright install chromium
 npm run typecheck
 npm test
 ```
+
+`BROWSER=firefox npm test` and `BROWSER=webkit npm test` run the tests in Firefox's and Safari's engines, after `npx playwright install firefox webkit`. GitHub runs all three.

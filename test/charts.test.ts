@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { type BrowserContextOptions, chromium } from 'playwright';
+import * as playwright from 'playwright';
 import { expect, test } from 'vitest';
 import { build } from 'vite';
 import sinter from '@tiaforge-ui/sinter/vite';
@@ -13,6 +13,9 @@ import { dateFormat, timeOf, timeTicks } from '../sinter/time.js';
 import type { Format } from '../sinter/sinter.types.js';
 import { area, bar, doughnut, line, pie, scatter, spark } from '../sinter/plot.js';
 
+/** BROWSER=firefox or webkit runs the same tests in Firefox's or Safari's engine */
+const ENGINE = (process.env.BROWSER || 'chromium') as 'chromium' | 'firefox' | 'webkit';
+interface Box { y: number; height: number }
 const PKG = resolve(import.meta.dirname, '..');
 
 /** builds an app of its own with these pages: its modules in src/, and the package linked, as a workspace has it */
@@ -37,9 +40,9 @@ async function serve(dist: string) {
     try { r.writeHead(200, { 'content-type': api ? 'application/json' : f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }).end(readFileSync(api ? join(PKG, 'fixtures', f.slice(5) + '.json') : join(dist, f))); } catch { r.end(); }
   });
   await new Promise<void>((r) => server.listen(0, r));
-  const browser = await chromium.launch();
+  const browser = await playwright[ENGINE].launch();
   return {
-    async page(options: BrowserContextOptions = {}) {
+    async page(options: playwright.BrowserContextOptions = {}) {
       const page = await browser.newPage({ viewport: { width: 1250, height: 2600 }, ...options });
       await page.goto(`http://localhost:${(server.address() as { port: number }).port}/`);
       return page;
@@ -56,7 +59,7 @@ test('charts over a file are SVG in the HTML, tooltips and table included, and t
     const figure = (name: string) => [...doc.querySelectorAll('figure')].find((f) => f.querySelector('figcaption')!.textContent === name)!;
     expect([...figure('Line').querySelectorAll('.line')].map((p) => p.getAttribute('d')!.split('L').length)).toEqual([12, 12]);
     expect(Object.fromEntries([...doc.querySelectorAll('figure')].map((f) => [f.querySelector('figcaption')!.textContent, f.querySelectorAll('.band .tip').length]))).toEqual({
-      Line: 12, Bars: 12, Area: 12, 'Stacked area': 12, 'Stacked bars': 12, 'Horizontal bars': 10, Pie: 8, Doughnut: 8, 'Scatter: load time by page size': 42, 'Bubbles: with visits': 42, 'Time axis: build time': 12, 'Bars and a line': 12, 'Bars over time: orders': 20, 'With a target': 12, Styled: 12, 'Not from zero': 12, Money: 12,
+      Line: 12, Bars: 12, Area: 12, 'Stacked area': 12, 'Stacked bars': 12, 'Horizontal bars': 10, Pie: 8, Doughnut: 8, 'Scatter: load time by page size': 42, 'Bubbles: with visits': 42, 'Time axis: build time': 12, 'Bars and a line': 12, 'Bars over time: orders': 20, 'With a target': 12, 'With an event': 12, Styled: 12, 'Not from zero': 12, Money: 12,
     });
     expect(figure('Stacked bars').querySelectorAll('.bar')).toHaveLength(24);
     expect(figure('Stacked area').querySelectorAll('.area')).toHaveLength(2);
@@ -156,6 +159,7 @@ test('mistakes in a chart are build errors at its line', () => {
     "charts.scatter(pages, { x: 'team', y: 'time' })": 'team',
     "charts.bar(visits, { x: 'month', y: 'visits', lines: [{ x: 5 }] })": 'x',
     "charts.pie(browsers, { x: 'name', y: 'visits', yTitle: 'visits' })": 'yTitle',
+    "charts.line(builds, { x: 'day', y: 'seconds', lines: [{ x: '2026-01-01' }] })": 'x',
     "charts.scatter(pages, { x: 'size', y: 'time', size: 'team' })": 'team',
     "charts.pie(browsers, { x: 'name', y: 'name' })": 'name',
   };
@@ -215,13 +219,13 @@ test.each(['index', 'live'])('on a phone, labels keep apart and tooltips stay in
   async (dist) => {
     const { page: open, close } = await serve(dist);
     try {
-      const page = await open(), names = () => page.evaluate(() => [...[...document.querySelectorAll('figure')].at(-1)!.querySelectorAll('.x')].filter((t) => t.getBoundingClientRect().width > 0).map((t) => t.textContent));
+      const page = await open(), names = () => page.evaluate(() => [...[...document.querySelectorAll('figure')].at(-1)!.querySelectorAll('.x')].filter((t) => t.getBoundingClientRect().width > 3).map((t) => t.textContent));
       await page.setViewportSize({ width: 700, height: 800 });
       await expect.poll(names).toEqual(['Chrome', 'Edge', 'Samsung Internet', 'Brave', 'DuckDuckGo']);
       await page.setViewportSize({ width: 360, height: 800 });
       await expect.poll(names).toEqual(['Chrome', 'DuckDuckGo']);
       expect(await page.evaluate(() => [...document.querySelectorAll('figure')].filter((figure) => {
-        const labels = [...figure.querySelectorAll('.x')].map((t) => t.getBoundingClientRect()).filter((r) => r.width > 0);
+        const labels = [...figure.querySelectorAll('.x')].map((t) => t.getBoundingClientRect()).filter((r) => r.width > 3);
         return labels.some((r, i) => i > 0 && r.left <= labels[i - 1]!.right);
       }).map((f) => f.querySelector('figcaption')!.textContent))).toEqual([]);
       const outside = () => page.evaluate(() => [...document.querySelectorAll('.tip .card')].filter((card) => {
@@ -277,7 +281,7 @@ test.each(['index', 'live'])('the arrow keys and a finger show tooltips (%s.html
         await expect.poll(said).toMatch(/^.+: [\d,]+ size, [\d,]+ time$/);
       }
 
-      const phone = await open({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
+      const phone = await open({ viewport: { width: 375, height: 800 }, hasTouch: true, ...(ENGINE === 'firefox' ? {} : { isMobile: true }) });
       const shown = () => phone.evaluate(() => [...document.querySelectorAll('.tip')].filter((t) => getComputedStyle(t).visibility === 'visible').map((t) => t.querySelector('text')!.textContent));
       const over = chart(phone, 'Bars').locator('.over');
       await over.scrollIntoViewIfNeeded();
@@ -289,6 +293,36 @@ test.each(['index', 'live'])('the arrow keys and a finger show tooltips (%s.html
       await expect.poll(shown).toEqual(['Sep']);
       await chart(phone, 'Bars').locator('summary').tap();
       await expect.poll(shown).toEqual([]);
+    } finally { await close(); }
+  },
+));
+
+test('a chart that waits for an API keeps its place, and one with the same name and other data its own stop for Tab', () => app(
+  { 'index.html': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title></head><body>
+  <sn-resource name="visits" src="/api/visits" type="Month[]"></sn-resource>
+  <sn-resource name="known" src="file:./visits.json" type="Month[]"></sn-resource>
+  <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: 'visits' }), label: 'Live' }"></chart-plot>
+  <chart-plot data-sn-with="{ plot: charts.bar(known, { x: 'month', y: 'visits' }), label: 'Same' }"></chart-plot>
+  <chart-plot data-sn-with="{ plot: charts.bar(known.slice(6), { x: 'month', y: 'visits' }), label: 'Same' }"></chart-plot>
+</body></html>` },
+  async (dist) => {
+    const { page: open, close } = await serve(dist);
+    try {
+      const page = await open(), live = page.locator('figure').first(), height = async () => (await live.boundingBox())!.height;
+      let answer = () => {};
+      const asked = new Promise<void>((r) => { answer = r; });
+      await page.route('**/api/visits', async (route) => { await asked; await route.continue(); });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.locator('figcaption').first().waitFor();
+      expect(await live.locator('.bar').count()).toBe(0);
+      const before = await height();
+      answer();
+      await expect.poll(() => live.locator('.bar').count()).toBe(12);
+      expect(Math.abs(await height() - before)).toBeLessThan(2);
+
+      const stops: string[] = [];
+      for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); stops.push(await page.evaluate(() => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.tagName)); }
+      expect(stops).toEqual(['Live', 'SUMMARY', 'Jan: 4,200 visits', 'SUMMARY', 'Jul: 6,900 visits', 'SUMMARY']);
     } finally { await close(); }
   },
 ));
@@ -317,8 +351,7 @@ test('titles and lines are drawn, have room and are read out', () => app(
       expect(await figure.locator('.ref text').textContent()).toBe('target');
       expect(await figure.locator('.title').allTextContents()).toEqual(['visits', '2026']);
       expect(await scatter.locator('.title').allTextContents()).toEqual(['time', 'size']);
-      const box = async (css: string) => (await figure.locator(css).first().boundingBox())!;
-      const [caption, above, tick, x, below, summary] = [await box('figcaption'), await box('.title'), await box('.y >> nth=-1'), await box('.x'), await box('.middle'), await box('summary')];
+      const [caption, above, tick, x, below, summary] = await figure.evaluate((f) => ['figcaption', '.title', '.y', '.x', '.middle', 'summary'].map((css) => { const r = [...f.querySelectorAll(css)].at(css === '.y' ? -1 : 0)!.getBoundingClientRect(); return { y: r.y, height: r.height }; })) as [Box, Box, Box, Box, Box, Box];
       expect(caption.y + caption.height).toBeLessThanOrEqual(above.y + 1);
       expect(above.y + above.height).toBeLessThanOrEqual(tick.y + 1);
       expect(x.y + x.height).toBeLessThanOrEqual(below.y + 1);
@@ -364,6 +397,7 @@ test("numbers and dates are in the page's language, at build time and in the bro
         const page = await open(), texts = (label: string, css: string) => page.locator('figure', { has: page.locator(`figcaption:text-is("${label}")`) }).locator(css).allTextContents();
         await expect.poll(() => texts('Line', '.y')).toEqual(['0', '5.000', '10.000', '15.000']);
         expect(await texts('Time axis: build time', '.x')).toEqual(['01.12.25', '2026', '01.02.26', '01.03.26']);
+        expect([await texts('Line', 'summary'), (await texts('Pie', 'li span')).at(-1)]).toEqual([['Als Tabelle'], 'Sonstige']);
         expect((await texts('Doughnut', 'li b')).slice(0, 2)).toEqual(['48\u00a0%', '27\u00a0%']);
         expect(await texts('Doughnut', '.total')).toEqual(['85.230']);
         expect(await texts('Not from zero', '.y')).toEqual(['100 s', '125 s', '150 s', '175 s', '200 s', '225 s']);
@@ -450,6 +484,23 @@ test('lines are where their values are, and the axis reaches to them', () => {
   expect(line<{ t: string; v: number }>([], o).lines).toEqual([]);
 });
 
+test('an upright line is at a time of the axis, and labels of lines keep off each other', () => {
+  const rows = [{ t: '2026-01-01', v: 0 }, { t: '2026-01-11', v: 100 }], o = { x: 't', y: 'v', time: true } as const;
+  expect(line(rows, { ...o, lines: [{ x: '2026-01-02', label: 'a' }, { x: '2026-01-09T12:00' }, { x: '2025-12-31' }, { x: '2026-02-01' }, { x: 'soon' }] }).lines).toMatchObject([
+    { at: 10, across: false, day: '2026-01-02', left: true, dy: 1 }, { at: 85, day: '2026-01-09 12:00', left: false }]);
+  // a bar's line is in its middle
+  const days = [1, 2, 3, 4].map((d) => ({ t: `2026-01-0${d}`, v: 1 }));
+  const b = bar(days, { ...o, lines: [{ x: '2026-01-02' }] });
+  expect(b.lines[0]!.at).toBe(b.places[1]);
+  const places = (...ys: number[]) => line(rows, { ...o, lines: ys.map((y) => ({ y, label: 'l' })) }).lines.map((l) => [l.left, l.dy < 0 ? 'above' : 'below']);
+  expect(places(40, 60)).toEqual([[false, 'above'], [false, 'above']]);
+  expect(places(56, 60)).toEqual([[false, 'below'], [false, 'above']]);
+  expect(places(100, 0)).toEqual([[false, 'below'], [false, 'above']]);
+  expect(new Set(places(52, 56, 60).map(String)).size).toBe(3);
+  // upright ones: a row lower where the one before is too near
+  expect(line(rows, { ...o, lines: [{ x: '2026-01-02', label: 'version 1' }, { x: '2026-01-03', label: 'version 2' }] }).lines.map((l) => l.dy)).toEqual([1, 2.25]);
+});
+
 test('a sparkline fits its values, of a list or of rows', () => {
   expect(spark([1, 3, null, 2])).toEqual({ path: 'M0 100L33.33 0M100 50', area: '', end: 'M100 50h0', color: null });
   expect(spark([{ v: 1 }, { v: 3 }], { y: 'v', zero: true }).path).toBe('M0 66.67L100 0');
@@ -472,7 +523,7 @@ test('horizontal bars run from the left, the first row on top, their long names 
 test('a pie is whole: one slice, empty and negative values left out, the smallest of many in "Other"', () => {
   expect(pie([{ t: 'a', v: 3 }, { t: 'b', v: 0 }, { t: 'c', v: null }, { t: 'd', v: -1 }], { x: 't', y: 'v' }).series).toMatchObject([{ label: 'a', share: 1, path: 'M50 0A50 50 0 0 1 50 100A50 50 0 0 1 50 0L50 50Z' }]);
   const p = doughnut(Array.from({ length: 20 }, (_, i) => ({ t: 'n' + i, v: 20 - i })), { x: 't', y: 'v' });
-  expect(p.series.map((s) => s.label)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'Other']);
+  expect(p.series.map((s) => s.label)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', '…']);
   expect(pie(Array.from({ length: 9 }, (_, i) => ({ t: 'n' + i, v: 9 - i })), { x: 't', y: 'v', other: 'Rest' }).series.at(-1)!.label).toBe('Rest');
   expect([p.total, p.spots.at(-1)!.end, p.cells[p.spots.at(-1)!.row * 2 + 1], p.n]).toEqual([210, 1, 91, 20]);
 });

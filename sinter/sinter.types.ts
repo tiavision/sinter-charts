@@ -24,14 +24,16 @@ export interface ValueAxis {
   max?: number;
   /** of the axis, and of every field without a `format` of its own */
   format?: Format;
-  /** lines at values the reader compares with, such as a target or a limit; the axis reaches to them */
-  lines?: readonly ValueLine[];
   /** what the axis of `x` and the one of the values are, above or below them */
   xTitle?: string;
   yTitle?: string;
 }
 /** a line at the value `y`; `label` is written on it, without one the value */
-export interface ValueLine { y: number; label?: string; color?: string }
+export interface ValueLine { y: number; x?: undefined; label?: string; color?: string }
+/** on a time axis: an upright line at a date or time, such as a release; without a `label` it shows the date */
+export interface TimeLine { x: string | number | Date; y?: undefined; label?: string; color?: string }
+/** lines at values the reader compares with, such as a target or a limit; the axis reaches to them */
+export interface Lines<L = ValueLine> { lines?: readonly L[] }
 /** in a scatter chart also an upright one, at a value of `x` */
 export type ScatterLine = ValueLine | { x: number; y?: undefined; label?: string; color?: string };
 /** The fields to draw. Typed by the rows, so a misspelled field is a build error. */
@@ -40,7 +42,7 @@ export interface Options<T extends object> extends ValueAxis {
   y: SeriesField<T> | readonly SeriesField<T>[];
 }
 /** `time`: `x` is an ISO date or time, or ms: rows are as far apart as their times, which are shown in UTC */
-export type TimeOptions<T extends object> = (Options<T> & { time?: false; dates?: undefined }) | (Options<T> & { x: KeyOf<T, string | number | Date>; time: true; dates?: Dates });
+export type TimeOptions<T extends object> = (Options<T> & Lines & { time?: false; dates?: undefined }) | (Options<T> & Lines<ValueLine | TimeLine> & { x: KeyOf<T, string | number | Date>; time: true; dates?: Dates });
 /** `zero: false`: the axis fits the values, and need not start at zero. Only of lines: an area and a bar show a value by their size. */
 export type LineOptions<T extends object> = TimeOptions<T> & { zero?: boolean };
 /** `stacked`: each series on top of the one before, negative values below zero */
@@ -49,16 +51,16 @@ export type AreaOptions<T extends object> = TimeOptions<T> & { stacked?: boolean
 export type BarField<T extends object> = SeriesField<T> | { key: KeyOf<T, number>; label?: string; format?: Format; color?: string; line: boolean };
 /** `stacked`: the series of a row in one bar, not side by side; `horizontal`: from left to right, for long names, without lines or a time axis */
 export type BarOptions<T extends object> = ValueAxis & { stacked?: boolean } & (
-  | { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; horizontal?: false; time?: false; dates?: undefined }
-  | { x: KeyOf<T, string | number | Date>; y: BarField<T> | readonly BarField<T>[]; horizontal?: false; time: true; dates?: Dates }
-  | { x: keyof T & string; y: SeriesField<T> | readonly SeriesField<T>[]; horizontal: true; time?: false; dates?: undefined });
+  | { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; horizontal?: false; time?: false; dates?: undefined; lines?: readonly ValueLine[] }
+  | { x: KeyOf<T, string | number | Date>; y: BarField<T> | readonly BarField<T>[]; horizontal?: false; time: true; dates?: Dates; lines?: readonly (ValueLine | TimeLine)[] }
+  | { x: keyof T & string; y: SeriesField<T> | readonly SeriesField<T>[]; horizontal: true; time?: false; dates?: undefined; lines?: readonly ValueLine[] });
 export interface PieOptions<T extends object> {
   /** a slice's name */
   x: keyof T & string;
   y: Field<T>;
   /** of a value, where `y` has no `format` of its own */
   format?: Format;
-  /** the name of the slice that the smallest are in, past eight: "Other" */
+  /** the name of the slice that the smallest are in, past eight; without it "Other" in the page's language */
   other?: string;
 }
 export interface ScatterOptions<T extends object> {
@@ -91,12 +93,14 @@ export interface Written { options: Intl.NumberFormatOptions; suffix: string }
 /** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero; `dots`: its values with none beside them. */
 export interface Series { label: string; color: string; share: number | null; path: string; area: string; dots: string; bars: Bar[] }
 
-/** A line of `lines`: `across` the plot at the height `at`, or upright. */
-export interface Reference { at: number; value: number; across: boolean; label: string; color: string | null }
+/** A line of `lines`: `across` the plot at the height `at`, or upright; at a time, `day` is it as a title in `cells`. Its label is at the `left` end of a line across or right of an upright one, `dy` em lower. */
+export interface Reference { at: number; value: number; day: string; format: Written; across: boolean; label: string; color: string | null; left: boolean; dy: number }
 
 /** Where everything goes. x and y are percentages of the plot, so a chart is responsive with no script. */
 export interface Plot {
   kind: Kind;
+  /** another for other data, of a chart small enough for tooltips in the HTML */
+  id: string;
   stacked: boolean;
   horizontal: boolean;
   /** so many points that a line's corners or a dot's shape are not seen: they are drawn the cheap way */

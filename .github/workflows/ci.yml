@@ -15,7 +15,12 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Playwright's image has the browser and its system libraries: keep the tag at the version in package-lock.json
+    strategy:
+      fail-fast: false
+      matrix:
+        # webkit is Safari's engine
+        browser: [chromium, firefox, webkit]
+    # Playwright's image has the browsers and their system libraries: keep the tag at the version in package-lock.json
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
     env:
@@ -29,3 +34,5 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        env:
+          BROWSER: ${{ matrix.browser }}
