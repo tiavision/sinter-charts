@@ -1,7 +1,7 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
 import { dateFormat, timeOf, timeTicks } from './time.js';
-import type { AreaOptions, Bar, BarField, BarOptions, Cells, Field, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick } from './sinter.types.js';
+import type { AreaOptions, Bar, BarField, BarOptions, Cells, Field, Format, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
 
 type Rows<T> = readonly T[] | null | undefined;
 const X_LABELS = 6, Y_LABELS = 12;
@@ -14,11 +14,33 @@ const OVERLAP = 3;
 /** A pie's slices, "Other" included: as many as there are colors. */
 const SLICES = 8;
 const BUBBLE = 22;
+const PLAIN: Written = { options: {}, suffix: '' };
 
 const pct = (n: number) => Math.round(n * 100) / 100;
 const number = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const keyOf = <T extends object>(f: Field<T>) => (typeof f === 'object' ? f.key : f);
 const labelOf = <T extends object>(f: Field<T>) => String(typeof f === 'object' ? f.label ?? f.key : f);
+
+const formatOf = <T extends object>(f: Field<T>, all?: Format): Format => (typeof f === 'object' ? f.format : undefined) ?? all ?? {};
+
+/** A field's numbers: with all their decimals up to `digits`, unless the format says how many. */
+function written({ suffix = '', ...options }: Format, digits: number): Written {
+  return { options: { maximumFractionDigits: Math.max(digits, options.minimumFractionDigits ?? 0), ...options }, suffix };
+}
+
+/** An axis' numbers: they are round, so a format's own rounding would only make two of them the same; whole ones have no decimals (€50, not €50.00). */
+function onAxis(format: Format, ticks: readonly Tick[], digits: number): Written {
+  const { suffix, options: { minimumSignificantDigits: _, maximumSignificantDigits: __, ...options } } = written(format, digits);
+  const whole = ticks.every((t) => Number.isInteger(t.value));
+  return { options: { ...options, ...(whole ? { minimumFractionDigits: 0 } : {}), maximumFractionDigits: Math.max(digits, whole ? 0 : options.minimumFractionDigits ?? 0) }, suffix };
+}
+
+/** About how many characters a format adds to a number: no text is measured, and the page's language is not known here. */
+function extra(format: Format): number {
+  const unit = format.style === 'currency' ? (format.currencyDisplay === 'name' ? 14 : 'EUR USD GBP JPY'.includes(format.currency) && !format.currencyDisplay ? 2 : 4)
+    : format.style === 'unit' ? (format.unitDisplay === 'long' ? format.unit.length + 2 : 5) : format.style === 'percent' ? 2 : 0;
+  return unit + (format.suffix?.length ?? 0);
+}
 
 /** `charts.line(visits, { x: 'month', y: ['visits', { key: 'signups', label: 'sign-ups' }] })` */
 export function line<T extends object>(rows: Rows<T>, options: LineOptions<T>): Plot { return axes(rows, options, 'line'); }
@@ -49,23 +71,23 @@ function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unk
 /** the `k`-th series, in its own color or its place's (<chart-plot> has them); past eight, gray */
 const series = (k: number, label: string, more: Partial<Series> = {}): Series => ({ label, color: `var(--s${k}, gray)`, share: null, path: '', area: '', bars: [], ...more });
 
-/** What all charts have; the tooltip is as wide as its longest line, about 0.6em a character: no text is measured. A date is longer in words than its title. */
-function plot(cells: Cells, labels: readonly string[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
+/** What all charts have; `formats` are the fields', `x` and `y` the axes'. The tooltip is as wide as its longest line, about 0.6em a character: no text is measured. A date is longer in words than its title. */
+function plot(cells: Cells, labels: readonly string[], formats: readonly Format[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
   const width = labels.length + 1;
   let title = 0;
   for (let i = 0; i < cells.length; i += width) title = Math.max(title, String(cells[i]).length);
   return {
     stacked: false, horizontal: false, dense: false, gutter: 3.5, yTicks: [], xTicks: [], places: [], spots: [], total: null, low: 0, high: 1,
-    cells, labels, digits,
-    tipWidth: Math.ceil((3.375 + 0.585 * Math.max(title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1)) * 8) / 8,
+    cells, labels, formats: formats.map((f) => written(f, digits)), xFormat: PLAIN, yFormat: PLAIN,
+    tipWidth: Math.ceil((3.375 + 0.585 * Math.max(title + (more.places?.length ? 7 : 0), longest(labels) + longest(values) + digits + 1 + Math.max(...formats.map(extra)))) * 8) / 8,
     ...more,
   };
 }
 
-interface AxesOptions<T extends object> { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean; stacked?: boolean; horizontal?: boolean }
+interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean; stacked?: boolean; horizontal?: boolean; zero?: boolean }
 
-function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
-  const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf);
+function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
+  const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf), formats = fields.map((f) => formatOf(f, format));
   // which series are lines, and which of the bars side by side the others are
   const isLine = fields.map((f) => kind === 'line' || (!horizontal && typeof f === 'object' && 'line' in f && f.line));
   const side = isLine.map((_, k) => isLine.slice(0, k).filter((l) => !l).length), sides = isLine.filter((l) => !l).length;
@@ -93,12 +115,13 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   }
   const end = (i: number, k: number) => ends[i * width + 1 + k] as number | null;
 
-  let min = 0, max = 0;
+  let min = fromZero ? 0 : Infinity, max = fromZero ? 0 : -Infinity;
+  for (const v of [least, most]) if (v !== undefined) { min = Math.min(min, v); max = Math.max(max, v); }
   for (let i = 0; i < n; i++) for (let k = 0; k < labels.length; k++) {
     const v = end(i, k);
     if (v !== null) { if (v < min) min = v; if (v > max) max = v; }
   }
-  const { low, high, digits, ticks, at } = axis(min, max);
+  const { low, high, digits, ticks, at } = min <= max ? axis(min, max) : axis(0, 0);
   const Y = (v: number) => pct(100 - at(v)), zero = Y(0);
   // lines run from edge to edge, bars sit in the middle of their slot
   const X = (i: number) => pct(time && span ? ((times[i]! - first) / span) * 100 : kind === 'bar' ? ((i + 0.5) * 100) / n : n > 1 ? (i / (n - 1)) * 100 : 50);
@@ -109,10 +132,13 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   const values = n ? ticks : [];
   const yTicks = horizontal ? names.map((t) => ({ ...t, value: String(t.value).length > 19 ? String(t.value).slice(0, 18) + '…' : t.value })) : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
 
-  return plot(cells, labels, digits, values.map((t) => t.value), {
+  // the axis has the format of its fields when they share one
+  const shared = formats.every((f) => JSON.stringify(f) === JSON.stringify(formats[0])) ? formats[0]! : format ?? {}, scale = onAxis(shared, ticks, digits);
+  return plot(cells, labels, formats, digits, values.map((t) => t.value), {
+    ...(horizontal ? { xFormat: scale } : { yFormat: scale }),
     kind, n, stacked, horizontal, low, high, yTicks,
     dense: n > DENSE_LINE,
-    gutter: gutter(yTicks),
+    gutter: gutter(yTicks, horizontal ? {} : shared),
     xTicks: horizontal ? values : names,
     places: times.map((_, i) => X(i)),
     series: labels.map((label, k) => {
@@ -134,7 +160,7 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   });
 }
 
-function round<T extends object>(rows: Rows<T>, { x, y, other = 'Other' }: PieOptions<T>, hole: number): Plot {
+function round<T extends object>(rows: Rows<T>, { x, y, format, other = 'Other' }: PieOptions<T>, hole: number): Plot {
   const cells = read(rows, (r) => r[x], [y]), n = cells.length / 2;
   const value = (row: number) => Math.max(0, Number(cells[row * 2 + 1]));
   let slices = Array.from({ length: n }, (_, row) => row).filter((row) => value(row) > 0);
@@ -158,7 +184,8 @@ function round<T extends object>(rows: Rows<T>, { x, y, other = 'Other' }: PieOp
     start = end;
     return series(k, cells[row * 2] as string, { share, path });
   });
-  return plot(cells, [labelOf(y)], digits, [total], { kind: 'pie', n, series: drawn, spots, total: hole && n ? total : null });
+  const f = formatOf(y, format);
+  return plot(cells, [labelOf(y)], [f], digits, [total], { kind: 'pie', yFormat: written(f, digits), n, series: drawn, spots, total: hole && n ? total : null });
 }
 
 /** `charts.scatter(people, { x: 'height', y: 'weight', by: 'team' })`; with `size`, a bubble chart */
@@ -184,8 +211,9 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
   const paths = Array.from(groups, () => '');
   if (!size) for (const s of spots) paths[s.k] += `M${s.x} ${s.y}h0`;
   const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
-  return plot(cells, fields.map(labelOf), Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
-    kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks),
+  const formats = fields.map((f) => formatOf(f)), [fx, fy] = formats as [Format, Format];
+  return plot(cells, fields.map(labelOf), formats, Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
+    kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks, fy), xFormat: onAxis(fx, xTicks, h.digits), yFormat: onAxis(fy, yTicks, v.digits),
     series: Array.from(groups.keys(), (label, k) => series(k, label, { path: paths[k]! })),
   });
 }
@@ -234,7 +262,7 @@ function pathOf(n: number, value: (i: number) => number | null, X: (i: number) =
 
 const longest = (texts: readonly unknown[]) => texts.reduce<number>((n, t) => Math.max(n, String(t).length + (typeof t === 'number' ? separators(t) : 0)), 0);
 const separators = (v: number) => Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1) / 3));
-const gutter = (ticks: readonly Tick[]) => { const n = longest(ticks.map((t) => t.value)); return n < 8 ? 3.5 : n < 13 ? 6 : 9; };
+const gutter = (ticks: readonly Tick[], format: Format) => { const n = Math.min(longest(ticks.map((t) => t.value)), format.notation === 'compact' ? 5 : Infinity) + extra(format); return n < 8 ? 3.5 : n < 13 ? 6 : 9; };
 
 /** 1, 2, 2.5 or 5 times a power of ten */
 function niceStep(raw: number): number {

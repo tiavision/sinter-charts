@@ -25,6 +25,8 @@
     <chart-plot data-sn-with="{ plot: charts.scatter(pages, { x: 'size', y: 'time', size: 'visits', by: 'team', title: 'page' }), label: 'Bubbles: with visits' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true }), label: 'Time axis: build time' }"></chart-plot>
     <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: ['visits', { key: 'goal', line: true }] }), label: 'Bars and a line' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true, zero: false, format: { suffix: ' s' } }), label: 'Not from zero' }"></chart-plot>
+    <chart-plot data-sn-with="{ plot: charts.bar(visits, { x: 'month', y: 'cost', format: { style: 'currency', currency: 'EUR' } }), label: 'Money' }"></chart-plot>
   </main>
 </body>
 </html>

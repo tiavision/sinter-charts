@@ -223,23 +223,67 @@ charts.scatter(pages, {
 
 </td>
 </tr>
+<tr>
+<td width="50%" valign="top">
+
+**Not from zero**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/not-zero-dark.png"><img alt="Line chart whose axis does not start at zero" src="docs/pictures/not-zero-light.png" width="400"></picture>
+
+```js
+charts.line(builds, {
+  x: 'day',
+  y: 'seconds',
+  time: true,
+  zero: false,
+  format: { suffix: ' s' },
+})
+```
+
+</td>
+<td width="50%" valign="top">
+
+**Money**
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/money-dark.png"><img alt="Bars chart with amounts in euros" src="docs/pictures/money-light.png" width="400"></picture>
+
+```js
+charts.bar(visits, {
+  x: 'month',
+  y: 'cost',
+  format: { style: 'currency', currency: 'EUR' },
+})
+```
+
+</td>
+</tr>
 </table>
 
 ## Options
 
 | Chart | Call |
 | --- | --- |
-| Line | `charts.line(rows, { x, y, time })` |
-| Area | `charts.area(rows, { x, y, time, stacked })` |
-| Bars | `charts.bar(rows, { x, y, stacked, horizontal })` |
+| Line | `charts.line(rows, { x, y, time, zero, min, max, format })` |
+| Area | `charts.area(rows, { x, y, time, stacked, min, max, format })` |
+| Bars | `charts.bar(rows, { x, y, stacked, horizontal, min, max, format })` |
 | Bars and lines | `charts.bar(rows, { x, y: ['visits', { key: 'goal', line: true }] })` |
-| Pie, doughnut | `charts.pie(rows, { x, y })`, `charts.doughnut(rows, { x, y })`: `x` names the slices |
+| Pie, doughnut | `charts.pie(rows, { x, y, format })`, `charts.doughnut(rows, { x, y, format })`: `x` names the slices |
 | Scatter, bubbles | `charts.scatter(rows, { x, y, by, title, size })`: a color per value of `by`, a bubble's area is `size` |
 
-- `y` of a line, an area or bars is a field or a list of them. A field is its name, or `{ key, label, color }`.
+- `y` of a line, an area or bars is a field or a list of them. A field is its name, or `{ key, label, color, format }`.
 - `time: true`: `x` is an ISO date or time, or milliseconds. Rows are sorted and as far apart as their times, the labels
   are round dates, and rows without a valid time are left out. Times are shown in UTC, the same in the build and in every
   browser; one without an offset is taken as UTC.
+- `zero: false`: a line's axis fits its values instead of starting at zero, for a weight or a temperature. Areas and bars show
+  a value by their size, so theirs always has the zero (`SN208`).
+- `min`, `max`: the axis reaches at least there, for a scale that ends at 100 or two charts side by side. It goes on to
+  the next round number, and further where a value is: nothing is cut off.
+- `format`: how numbers are written on the axis, in the tooltip and in the table: the options of
+  [`Intl.NumberFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat/NumberFormat#options),
+  so currencies, percent and decimals are in the page's language too, and `suffix`, a text after the number for any other
+  unit: `{ style: 'currency', currency: 'EUR' }`, `{ style: 'percent' }` (0.25 is 25%), `{ minimumFractionDigits: 2 }`,
+  `{ suffix: ' kWh' }`. It is the chart's or a field's own; the axis has the one all its fields share, else the chart's.
+  An axis leaves out the decimals of whole numbers (€50). In a scatter chart each field has its own.
 - Numbers and dates are in the page's language, through sinter's `number()` and `date()`. Give the page a `<html lang>`:
   without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
   about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
