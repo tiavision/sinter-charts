@@ -68,9 +68,9 @@
   ul { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 0.4rem; }
   .empty { position: absolute; inset-inline: 0; inset-block-start: 0.875rem; block-size: var(--chart-height, 14rem); display: grid; place-content: center; text-align: center; }
-  /* where the plot starts and how wide it is, for the drawing and what lies over it */
-  .body { display: flow-root; position: relative; --text: var(--chart-text-size, 0.75rem); --start: calc(var(--text) * 4.6667); --wide: calc(100% - var(--start) - 1rem); }
+  /* where the plot starts and how wide it is, for the drawing and what lies over it; in cqi, the body's width, since a label's font size reads them too */
+  .body { container-type: inline-size; display: flow-root; position: relative; --text: var(--chart-text-size, 0.75rem); --start: calc(var(--text) * 4.6667); --wide: calc(100cqi - var(--start) - 1rem); }
   .mid { --start: calc(var(--text) * 8); }
   .far { --start: calc(var(--text) * 12); }
-  .round { --start: calc(50% - var(--chart-height, 14rem) / 2); --wide: var(--chart-height, 14rem); }
+  .round { --start: calc(50cqi - var(--chart-height, 14rem) / 2); --wide: var(--chart-height, 14rem); }
 </style>

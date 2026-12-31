@@ -1,6 +1,6 @@
 // The whole library: rows in, positions out. Pure and with no DOM, so the build runs it for data it knows,
 // the early script for embedded data, and the page for live data.
-import { dateFormat, timeOf, timeTicks } from './time.js';
+import { dateFormat, rowTicks, timeOf, timeTicks } from './time.js';
 import type { AreaOptions, Bar, BarField, BarOptions, Cells, DateFormat, Dates, Field, Format, LineOptions, PieOptions, Plot, ScatterOptions, Series, Spot, Tick, ValueAxis, Written } from './sinter.types.js';
 
 type Rows<T> = readonly T[] | null | undefined;
@@ -14,6 +14,10 @@ const OVERLAP = 3;
 /** A pie's slices, "Other" included: as many as there are colors. */
 const SLICES = 8;
 const BUBBLE = 22;
+/** The longest name on an axis, in characters. */
+const NAME = 19;
+/** As wide as a plot is on the smallest phones, in em: labels that fit there are always shown. */
+const NARROWEST = 16;
 const PLAIN: Written = { options: {}, suffix: '' };
 
 const pct = (n: number) => Math.round(n * 100) / 100;
@@ -57,7 +61,7 @@ export function line<T extends object>(rows: Rows<T>, options: LineOptions<T>): 
 /** A line filled down to zero; `stacked` puts each series on top of the one before. */
 export function area<T extends object>(rows: Rows<T>, options: AreaOptions<T>): Plot { return axes(rows, options, 'line', true); }
 
-/** Bars, side by side when `y` lists several fields, or `stacked`; `horizontal` ones have room for long names. A field with `line: true` is a line over them. */
+/** Bars; with `time: true` where their times are, so that a day without a row is a gap. Side by side when `y` lists several fields, or `stacked`; `horizontal` ones have room for long names. A field with `line: true` is a line over them. */
 export function bar<T extends object>(rows: Rows<T>, options: BarOptions<T>): Plot { return axes(rows, options, 'bar'); }
 
 /** `charts.pie(browsers, { x: 'name', y: 'visits' })`: past eight slices, the smallest are one, "Other" */
@@ -78,7 +82,7 @@ function read<T extends object>(rows: Rows<T>, title: (row: T, i: number) => unk
 }
 
 /** the `k`-th series, in its own color or its place's (<chart-plot> has them); past eight, gray */
-const series = (k: number, label: string, more: Partial<Series> = {}): Series => ({ label, color: `var(--chart-s${k}, gray)`, share: null, path: '', area: '', bars: [], ...more });
+const series = (k: number, label: string, more: Partial<Series> = {}): Series => ({ label, color: `var(--chart-s${k}, gray)`, share: null, path: '', area: '', dots: '', bars: [], ...more });
 
 /** What all charts have; `formats` are the fields', `x` and `y` the axes'. The tooltip is as wide as its longest line, about 0.6em a character: no text is measured. A date is longer in words than its title. */
 function plot(cells: Cells, labels: readonly string[], formats: readonly Format[], digits: number, values: readonly (string | number)[], more: Pick<Plot, 'kind' | 'n' | 'series'> & Partial<Plot>): Plot {
@@ -93,7 +97,7 @@ function plot(cells: Cells, labels: readonly string[], formats: readonly Format[
   };
 }
 
-interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates }
+interface AxesOptions<T extends object> extends ValueAxis { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; time?: boolean | undefined; stacked?: boolean; horizontal?: boolean; zero?: boolean; dates?: Dates | undefined }
 
 function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = false, horizontal = false, zero: fromZero = true, min: least, max: most, format, dates = {} }: AxesOptions<T>, kind: 'line' | 'bar', filled = false): Plot {
   const fields = (Array.isArray(y) ? y : [y]) as readonly BarField<T>[], labels = fields.map(labelOf), formats = fields.map((f) => formatOf(f, format));
@@ -132,14 +136,16 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
   }
   const { low, high, digits, ticks, at } = min <= max ? axis(min, max) : axis(0, 0);
   const Y = (v: number) => pct(100 - at(v)), zero = Y(0);
-  // lines run from edge to edge, bars sit in the middle of their slot
-  const X = (i: number) => pct(time && span ? ((times[i]! - first) / span) * 100 : kind === 'bar' ? ((i + 0.5) * 100) / n : n > 1 ? (i / (n - 1)) * 100 : 50);
-  const slot = 100 / n, group = slot * 0.7, one = stacked ? group : group / sides;
+  // lines run from edge to edge, bars sit in the middle of their slot: on a time axis one is as wide as the shortest time between two
+  const gap = kind === 'bar' && time ? times.reduce((least, t, i) => (i && t > times[i - 1]! ? Math.min(least, t - times[i - 1]!) : least), span || 1) : 0;
+  const middle = (i: number) => (time && span ? ((times[i]! - first + gap / 2) / (span + gap)) * 100 : kind === 'bar' ? ((i + 0.5) * 100) / n : n > 1 ? (i / (n - 1)) * 100 : 50);
+  const X = (i: number) => pct(middle(i));
+  const slot = gap ? (100 * gap) / (span + gap) : 100 / n, group = slot * 0.7, one = stacked ? group : group / sides;
 
   const every = Math.max(1, Math.ceil(n / (horizontal ? Y_LABELS : X_LABELS)));
-  const names: Tick[] = time && n ? timeTicks(first, first + span, X_LABELS) : Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), value: cells[j * every * width] as string, day: '', line: false }));
+  const names: Tick[] = time && n ? (gap ? rowTicks(times, X, X_LABELS) : timeTicks(first, first + span, X_LABELS)) : Array.from({ length: Math.ceil(n / every) }, (_, j) => ({ at: X(j * every), value: cut(cells[j * every * width] as string), day: '', line: false }));
   const values = n ? ticks : [];
-  const yTicks = horizontal ? names.map((t) => ({ ...t, value: String(t.value).length > 19 ? String(t.value).slice(0, 18) + '…' : t.value })) : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
+  const yTicks = horizontal ? names : values.map((t) => ({ ...t, at: pct(100 - t.at) }));
 
   // the axis has the format of its fields when they share one
   const shared = formats.every((f) => JSON.stringify(f) === JSON.stringify(formats[0])) ? formats[0]! : format ?? {}, scale = onAxis(shared, ticks, digits);
@@ -148,21 +154,23 @@ function axes<T extends object>(rows: Rows<T>, { x, y, time = false, stacked = f
     kind, n, stacked, horizontal, low, high, yTicks,
     dense: n > DENSE_LINE,
     gutter: gutter(yTicks, horizontal ? {} : shared),
-    xTicks: horizontal ? values : names,
+    xTicks: roomy(horizontal ? values : names, horizontal ? shared : {}, dates.axis),
     dates: { ...(dates.axis ? { axis: inUTC(dates.axis) } : {}), ...(dates.tip ? { tip: inUTC(dates.tip) } : {}) }, times,
     places: times.map((_, i) => X(i)),
     series: labels.map((label, k) => {
       const f = fields[k]!, own = typeof f === 'object' && 'color' in f && f.color ? { color: f.color } : {};
       if (isLine[k]) {
         const value = (i: number) => end(i, k);
-        return series(k, label, { ...own, path: pathOf(n, value, X, Y), area: filled ? pathOf(n, value, X, Y, true).replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
+        const path = pathOf(n, value, X, Y);
+        // a value with none beside it: a line of no length, whose round ends are a dot
+        return series(k, label, { ...own, path, dots: (path.match(/M[^MLV]+(?=M|$)/g) ?? []).map((m) => m + 'h0').join(''), area: filled ? pathOf(n, value, X, Y, true).replace(/M([^ ]+)[^M]+/g, `$&V${zero}H$1Z`) : '' });
       }
       const bars: Bar[] = [];
       for (let i = 0; i < n; i++) {
         const v = cells[i * width + 1 + k] as number | null;
         if (v === null) continue;
         const to = Y(end(i, k)!), from = stacked ? Y(end(i, k)! - v) : zero;
-        const across = pct(i * slot + (slot - group) / 2 + (stacked ? 0 : side[k]! * one) + one * 0.04), thick = pct(one * 0.92), long = pct(Math.abs(to - from));
+        const across = pct(middle(i) - group / 2 + (stacked ? 0 : side[k]! * one) + one * 0.04), thick = pct(one * 0.92), long = pct(Math.abs(to - from));
         bars.push(horizontal ? { x: pct(100 - Math.max(to, from)), y: across, w: long, h: thick } : { x: across, y: Math.min(to, from), w: thick, h: long });
       }
       return series(k, label, { ...own, bars });
@@ -223,15 +231,26 @@ export function scatter<T extends object>(rows: Rows<T>, { x, y, size, by, title
   const xTicks = any ? h.ticks : [], yTicks = any ? v.ticks.map((t) => ({ ...t, at: pct(100 - t.at) })) : [];
   const formats = fields.map((f) => formatOf(f)), [fx, fy] = formats as [Format, Format];
   return plot(cells, fields.map(labelOf), formats, Math.max(h.digits, v.digits), [...xTicks, ...yTicks].map((t) => t.value).concat(largest), {
-    kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks, yTicks, low: v.low, high: v.high, gutter: gutter(yTicks, fy), xFormat: onAxis(fx, xTicks, h.digits), yFormat: onAxis(fy, yTicks, v.digits),
+    kind: 'scatter', n, spots, dense: n > DENSE_SCATTER, xTicks: roomy(xTicks, fx), yTicks, low: v.low, high: v.high, gutter: gutter(yTicks, fy), xFormat: onAxis(fx, xTicks, h.digits), yFormat: onAxis(fy, yTicks, v.digits),
     series: Array.from(groups.keys(), (label, k) => series(k, label, { path: paths[k]! })),
   });
 }
 
-/** An axis with round steps around these values; `at` is a value's place on it, from 0 to 100. */
+/** The labels below a plot, which may be a phone's: the second, the fourth … say how wide it must be for them, in em, and then every other one of the rest. */
+function roomy(ticks: readonly Tick[], format: Format, date?: DateFormat): Tick[] {
+  const apart = ticks.reduce((least, t, i) => (i ? Math.min(least, t.at - ticks[i - 1]!.at) : least), 100);
+  // a day in another language is a short date: 01.12.25
+  const size = 0.75 + 0.52 * (date ? dateLength(date) : Math.max(longest(ticks.map((t) => t.value)), ticks.some((t) => t.day) ? 8 : 0) + extra(format));
+  return ticks.map((t, i) => {
+    const room = i % 4 ? Math.ceil((size * 100) / (apart * (i % 2 ? 1 : 2))) : 0;
+    return room > NARROWEST ? { ...t, room } : t;
+  });
+}
+
+/** An axis with round steps around these values, which may be a rounding error off one (0.6 / 0.2 is 2.9999999999999996); `at` is a value's place on it, from 0 to 100. */
 function axis(min: number, max: number) {
   const step = niceStep((max - min) / 4 || Math.abs(max) / 4 || 1);
-  const low = Math.floor(min / step) * step, high = Math.max(Math.ceil(max / step) * step, low + step);
+  const low = Math.floor(min / step + 1e-9) * step, high = Math.max(Math.ceil(max / step - 1e-9) * step, low + step);
   const digits = Math.min(20, Math.max(2, 1 - Math.floor(Math.log10(step)))), at = (v: number) => ((v - low) / (high - low)) * 100;
   const ticks: Tick[] = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => ({ at: pct(at(low + i * step)), value: Number((low + i * step).toFixed(digits)) + 0, day: '', line: true }));
   return { low, high, digits, ticks, at };
@@ -270,6 +289,7 @@ function pathOf(n: number, value: (i: number) => number | null, X: (i: number) =
   return path;
 }
 
+const cut = (name: string) => (name.length > NAME ? name.slice(0, NAME - 1) + '…' : name);
 const longest = (texts: readonly unknown[]) => texts.reduce<number>((n, t) => Math.max(n, String(t).length + (typeof t === 'number' ? separators(t) : 0)), 0);
 const separators = (v: number) => Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1) / 3));
 const gutter = (ticks: readonly Tick[], format: Format) => { const n = Math.min(longest(ticks.map((t) => t.value)), format.notation === 'compact' ? 5 : Infinity) + extra(format); return n < 8 ? 3.5 : n < 13 ? 6 : 9; };
@@ -277,6 +297,6 @@ const gutter = (ticks: readonly Tick[], format: Format) => { const n = Math.min(
 /** 1, 2, 2.5 or 5 times a power of ten */
 function niceStep(raw: number): number {
   const p = 10 ** Math.floor(Math.log10(raw));
-  const m = raw / p;
+  const m = raw / p - 1e-9;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
 }

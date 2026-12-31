@@ -9,7 +9,7 @@ import sinter from '@tiaforge-ui/sinter/vite';
 const PKG = join(import.meta.dirname, '..'), OUT = join(PKG, 'docs/pictures');
 const NAMES = {
   Line: 'line', Bars: 'bars', Area: 'area', 'Stacked area': 'stacked-area', 'Stacked bars': 'stacked-bars', 'Horizontal bars': 'horizontal-bars', Pie: 'pie', Doughnut: 'doughnut',
-  'Scatter: load time by page size': 'scatter', 'Bubbles: with visits': 'bubbles', 'Time axis: build time': 'time', 'Bars and a line': 'bars-line', Styled: 'styled', 'Not from zero': 'not-zero', Money: 'money',
+  'Scatter: load time by page size': 'scatter', 'Bubbles: with visits': 'bubbles', 'Time axis: build time': 'time', 'Bars and a line': 'bars-line', 'Bars over time: orders': 'bars-time', Styled: 'styled', 'Not from zero': 'not-zero', Money: 'money',
 };
 const root = mkdtempSync(join(tmpdir(), 'sinter-charts-pictures-')), browser = await chromium.launch();
 try {

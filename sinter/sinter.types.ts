@@ -38,10 +38,11 @@ export type LineOptions<T extends object> = TimeOptions<T> & { zero?: boolean };
 export type AreaOptions<T extends object> = TimeOptions<T> & { stacked?: boolean };
 /** `line`: a line over the bars, not a bar */
 export type BarField<T extends object> = SeriesField<T> | { key: KeyOf<T, number>; label?: string; format?: Format; color?: string; line: boolean };
-/** `stacked`: the series of a row in one bar, not side by side; `horizontal`: from left to right, for long names, without lines */
-export type BarOptions<T extends object> = ValueAxis & { x: keyof T & string; stacked?: boolean } & (
-  | { y: BarField<T> | readonly BarField<T>[]; horizontal?: false }
-  | { y: SeriesField<T> | readonly SeriesField<T>[]; horizontal: true });
+/** `stacked`: the series of a row in one bar, not side by side; `horizontal`: from left to right, for long names, without lines or a time axis */
+export type BarOptions<T extends object> = ValueAxis & { stacked?: boolean } & (
+  | { x: keyof T & string; y: BarField<T> | readonly BarField<T>[]; horizontal?: false; time?: false; dates?: undefined }
+  | { x: KeyOf<T, string | number | Date>; y: BarField<T> | readonly BarField<T>[]; horizontal?: false; time: true; dates?: Dates }
+  | { x: keyof T & string; y: SeriesField<T> | readonly SeriesField<T>[]; horizontal: true; time?: false; dates?: undefined });
 export interface PieOptions<T extends object> {
   /** a slice's name */
   x: keyof T & string;
@@ -63,15 +64,15 @@ export interface ScatterOptions<T extends object> {
 }
 
 export type Kind = 'line' | 'bar' | 'pie' | 'scatter';
-/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`; `time`: in ms, of a tick on a time axis. */
-export interface Tick { at: number; value: string | number; day: string; time?: number; line: boolean }
+/** `line`: with a grid line. A number is written in the page's language, and so is a `day` (YYYY-MM-DD), whose English name is `value`; `time`: in ms, of a tick on a time axis; `room`: how wide the plot must be for its label, in em. */
+export interface Tick { at: number; value: string | number; day: string; time?: number; line: boolean; room?: number }
 export interface Bar { x: number; y: number; w: number; h: number }
 /** A slice's middle or a point: `r` in px, `k` its color, `row` its row in `cells`; a slice's `end` in turns, `share` of the whole */
 export interface Spot { x: number; y: number; r: number; k: number; row: number; end: number; share: number | null }
 /** A number as the markup writes it: `options` for sinter's number(), then `suffix`. */
 export interface Written { options: Intl.NumberFormatOptions; suffix: string }
-/** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero. */
-export interface Series { label: string; color: string; share: number | null; path: string; area: string; bars: Bar[] }
+/** What one color draws: a line, bars, a slice or a group of points. `area`: the line's path, closed at zero; `dots`: its values with none beside them. */
+export interface Series { label: string; color: string; share: number | null; path: string; area: string; dots: string; bars: Bar[] }
 
 /** Where everything goes. x and y are percentages of the plot, so a chart is responsive with no script. */
 export interface Plot {
