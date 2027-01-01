@@ -644,18 +644,19 @@ test('dates of an app\'s own are written in UTC, those of a day and those with a
   expect(at(['2026-12-31T23:30-02:00', '2027-01-01T02:00'])[0]).toEqual(['Jan 1, 2027, 1:30 AM', 'Jan 1, 2027, 2:00 AM']);
 });
 
-test('dates of an app\'s own work in a chart the build draws, with JavaScript', () => app(
-  { 'index.html': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>t</title></head><body>
+test('dates of an app\'s own work in a chart the build draws, without JavaScript', () => app(
+  { 'index.html': `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>t</title></head><body>
   <sn-resource name="builds" src="file:./builds.json" type="Build[]"></sn-resource>
   <chart-plot data-sn-with="{ plot: charts.line(builds, { x: 'day', y: 'seconds', time: true, dates: { axis: { month: 'long' }, tip: { dateStyle: 'full' } } }), label: 'Dates' }"></chart-plot>
 </body></html>` },
   async (dist) => {
     const { page: open, close } = await serve(dist);
     try {
+      expect(readdirSync(dist, { recursive: true }).filter((f) => String(f).endsWith('.js'))).toEqual([]);
       const page = await open();
-      await expect.poll(() => page.locator('.x').allTextContents()).toEqual(['December', 'January', 'February', 'March']);
-      expect(await page.locator('.tip .strong').first().textContent()).toBe('Monday, November 3, 2025');
-      expect(await page.locator('tbody th').first().textContent()).toBe('Monday, November 3, 2025');
+      expect(await page.locator('.x').allTextContents()).toEqual(['Dezember', 'Januar', 'Februar', 'März']);
+      expect(await page.locator('.tip .strong').first().textContent()).toBe('Montag, 3. November 2025');
+      expect(await page.locator('tbody th').first().textContent()).toBe('Montag, 3. November 2025');
       // the page sets no color-scheme: the light colors, also where the visitor's system is dark
       const stroke = () => page.locator('.line, path').first().evaluate((e) => getComputedStyle(e).stroke);
       expect(await stroke()).toBe('rgb(37, 125, 224)');

@@ -3,7 +3,7 @@
 Line, area, bar, pie, doughnut, scatter and bubble charts for [sinter](https://github.com/tiaforge/sinter), drawn as SVG by the build, the early script or the
 page, whichever knows the data first. An early version, not on npm yet.
 
-Needs sinter 0.25.0 or newer.
+Needs sinter 0.27.0 or newer.
 
 ## Using it in an app
 
@@ -365,8 +365,7 @@ tooltip and no table, so its `label`, which a screen reader reads, should say wh
 - `dates`, with `time: true`: how dates are written, `axis` below the plot and `tip` in the tooltip and the table, each the
   options of [`Intl.DateTimeFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat#options)
   but its time zone: `{ axis: { month: 'short', year: '2-digit' }, tip: { dateStyle: 'full' } }`. The labels stay where they
-  are, so name a unit as small as their steps, or two of them read the same. These dates are written in the browser: sinter's
-  `date()`, which the build can run, has only four styles. So a chart over a file needs JavaScript with it.
+  are, so name a unit as small as their steps, or two of them read the same. The build writes them too, so a chart over a file needs no JavaScript.
 - Numbers and dates are in the page's language, through sinter's `number()` and `date()`. Give the page a `<html lang>`:
   without one the browser decides, so a chart over a file needs JavaScript. An API's charts pay for `Intl` in the browser:
   about 60 ms of their first paint in the comparison below, on a slowed-down CPU.
@@ -451,21 +450,22 @@ charts.bar(visits, { x: 'month', y: [
 `compare/` has the same pages three times: with this package, with uPlot 1.6.32 and with Chart.js 4.6.3, each of the two in a component as
 [islands.md](https://github.com/tiaforge/sinter/blob/main/docs/islands.md) shows it; Chart.js is tree-shaken and has its
 animation off. `npm run compare` builds and measures them. Medians of 5 loads in Chromium with a 412px viewport,
-1.6 Mbit/s, 150 ms latency, 4x CPU slowdown (2026-12-31). The JavaScript is what the charts add: a page over the same API without
+1.6 Mbit/s, 150 ms latency, 4x CPU slowdown (2027-01-01, sinter 0.27.0). The JavaScript is what the charts add: a page over the same API without
 a chart has 17 kB, sinter's runtime and the app's own, which is not counted. Each page is built as an app of its own.
 
 | Two charts on a page | sinter-charts | uPlot | Chart.js |
 | --- | --- | --- | --- |
 | Data from a file: JavaScript, gzip | 0 kB | 31 kB | 72 kB |
-| Data from a file: charts on screen | 0.40 s | 0.63 s | 0.93 s |
-| Data from an API: JavaScript, gzip | 19 kB | 16 kB | 57 kB |
-| Data from an API: charts on screen | 0.57 s | 0.70 s | 0.99 s |
-| API data embedded by the server: charts on screen | 0.53 s | 0.64 s | 0.92 s |
+| Data from a file: charts on screen | 0.41 s | 0.63 s | 0.95 s |
+| Data from an API: JavaScript, gzip | 18 kB | 16 kB | 57 kB |
+| Data from an API: charts on screen | 0.58 s | 0.72 s | 1.01 s |
+| API data embedded by the server: charts on screen | 0.55 s | 0.65 s | 0.95 s |
 
 A chart is on screen once its data is drawn, not only its axes. With data from a file, the other two bring sinter's runtime with them,
-as they need a script there: it is counted, and the page with sinter-charts has none. About 9 of the 19 kB are for the early script, which
+as they need a script there: it is counted, and the page with sinter-charts has none. About 9 of the 18 kB are for the early script, which
 draws the charts before the page's own code has loaded. `sinter({ firstPaint: { draw: false } })` leaves it out, for the whole app:
-the charts are then on screen about 0.07 s later. With the data embedded by the server, the charts add 22 kB.
+the charts are then on screen about 0.08 s later. With the data embedded by the server, the charts add 21 kB.
+The charts of a page share their code: eight of them, line and bar charts, add 18 kB as well.
 
 Every point of a line replaced (desktop speed, 2026-12-22, medians of 60 updates, of 30 for 100,000 points; making the new data is
 included, most of the time at 100,000). "Tuned" is Chart.js set up as its
